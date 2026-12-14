@@ -437,7 +437,7 @@ public class MainActivity extends Activity {
 
     private Tile defaultLauncherTile() {
         final String prefix = "Por defecto: ";
-        final String[] names = {"Este launcher", "Google TV"};
+        final String[] names = {"Ariza Launcher", "Google TV"};
         boolean ours = cfg.optBoolean("overrideHome", true);
         return action(prefix + names[ours ? 0 : 1], R.drawable.ic_home, () -> {
             boolean cur = Config.load(this).optBoolean("overrideHome", true);
@@ -453,7 +453,7 @@ public class MainActivity extends Activity {
                         } catch (Exception ignored) { }
                         setLabel(getCurrentFocus(), prefix, prefix + names[pickOurs ? 0 : 1]);
                         if (pickOurs) {
-                            toast("El botón Home abrirá este launcher");
+                            toast("El botón Home abrirá Ariza Launcher");
                         } else {
                             toast("El botón Home abrirá Google TV. Para volver: abre \"Ariza TV\" desde sus apps");
                             openStockLauncher();
