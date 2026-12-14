@@ -104,7 +104,15 @@ public class HomeGuardService extends AccessibilityService {
 
     static void openOnWake(Context c, String key) {
         String pkg = Config.load(c).optString(key, "");
-        if (!pkg.isEmpty()) launch(c, pkg);
+        if (pkg.isEmpty()) return;
+        android.content.SharedPreferences prefs = c.getSharedPreferences("state", Context.MODE_PRIVATE);
+        // Android's boot counter identifies this boot.
+        int boot = android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, -1);
+        // BOOT_COMPLETED arrives on slow TVs up to a minute after the screen turned on, when the
+        // app was already opened and the user may be browsing the menu: don't yank them back.
+        if ("onBoot".equals(key) && boot >= 0 && prefs.getInt("openedInBoot", -2) == boot) return;
+        prefs.edit().putInt("openedInBoot", boot).apply();
+        launch(c, pkg);
     }
 
     static void launch(Context c, String pkg) {
