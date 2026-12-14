@@ -30,10 +30,16 @@ final class AuroraView extends View {
         this.colors = colors;
     }
 
-    void animateDrift(boolean on) {
+    private float amp = 0.08f;
+
+    /** Moves the glows continuously. amplitude: fraction of the screen each glow wanders off its spot. */
+    void animateDrift(boolean on) { animateDrift(on, 0.08f, 60_000); }
+
+    void animateDrift(boolean on, float amplitude, long periodMs) {
+        amp = amplitude;
         if (on && anim == null) {
             anim = ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
-            anim.setDuration(60_000);
+            anim.setDuration(periodMs);
             anim.setRepeatCount(ValueAnimator.INFINITE);
             anim.setInterpolator(new LinearInterpolator());
             anim.addUpdateListener(a -> {
@@ -64,8 +70,10 @@ final class AuroraView extends View {
         if (shaders == null) return;
         int w = getWidth(), h = getHeight();
         for (int i = 0; i < shaders.length; i++) {
-            float dx = (float) Math.sin(t + i * 1.7) * 0.08f * w;
-            float dy = (float) Math.cos(t * 0.8 + i * 2.3) * 0.08f * h;
+            // Each glow wanders on its own Lissajous path; the screensaver uses a wide amplitude so
+            // every area of the screen keeps changing colour (no static image, no burn-in).
+            float dx = (float) (Math.sin(t * (1 + i % 2) + i * 1.7) + 0.5 * Math.sin(t * 3 + i)) * amp * w;
+            float dy = (float) (Math.cos(t * (2 - i % 2) + i * 2.3) + 0.5 * Math.cos(t * 2 + i * 0.7)) * amp * h;
             m.setTranslate(spots[i][0] * w + dx, spots[i][1] * h + dy);
             shaders[i].setLocalMatrix(m);
             paint.setShader(shaders[i]);

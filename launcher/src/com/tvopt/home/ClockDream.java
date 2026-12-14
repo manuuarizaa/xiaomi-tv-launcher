@@ -20,7 +20,6 @@ public class ClockDream extends DreamService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView clock, date;
     private LinearLayout block;
-    private int step;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -28,14 +27,26 @@ public class ClockDream extends DreamService {
             clock.setText(DateFormat.format(DateFormat.is24HourFormat(ClockDream.this) ? "HH:mm" : "h:mm", now));
             String d = DateFormat.format("EEEE d 'de' MMMM", now).toString();
             date.setText(d.substring(0, 1).toUpperCase(Locale.getDefault()) + d.substring(1));
-            // Shift the clock a little every few minutes so it never sits in one spot.
-            if (step++ % 20 == 0 && block.getWidth() > 0) {
+            // Move the clock to a new spot every minute, far from the last one, so no pixel stays lit.
+            if (block.getWidth() > 0) {
                 FrameLayout parent = (FrameLayout) block.getParent();
                 float maxX = parent.getWidth() - block.getWidth(), maxY = parent.getHeight() - block.getHeight();
-                block.animate().x((float) (maxX * (0.1 + 0.8 * Math.random())))
-                        .y((float) (maxY * (0.15 + 0.7 * Math.random()))).setDuration(3000).start();
+                float x, y;
+                int tries = 0;
+                do {
+                    x = (float) (maxX * Math.random());
+                    y = (float) (maxY * Math.random());
+                } while (Math.hypot(x - block.getX(), y - block.getY()) < Math.min(maxX, maxY) / 2 && ++tries < 20);
+                // Fade out, jump, fade in: calmer than sliding across the screen.
+                final float nx = x, ny = y;
+                block.animate().alpha(0f).setDuration(800).withEndAction(() -> {
+                    block.setX(nx);
+                    block.setY(ny);
+                    block.animate().alpha(1f).setDuration(800).start();
+                }).start();
             }
-            handler.postDelayed(this, 15_000);
+            // Next tick on the next minute boundary, so the time shown is always current.
+            handler.postDelayed(this, 60_000 - System.currentTimeMillis() % 60_000);
         }
     };
 
@@ -49,7 +60,7 @@ public class ClockDream extends DreamService {
         FrameLayout root = new FrameLayout(this);
         AuroraView aurora = new AuroraView(this, Config.color(wp, "base", "#000000"), MainActivity.colors(wp));
         root.addView(aurora, new FrameLayout.LayoutParams(-1, -1));
-        aurora.animateDrift(true);
+        aurora.animateDrift(true, 0.3f, 90_000);   // wide, slow, never-ending flow
 
         block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
