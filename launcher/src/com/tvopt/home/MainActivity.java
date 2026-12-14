@@ -63,7 +63,10 @@ public class MainActivity extends Activity {
 
     private boolean appsChanged;
     private final android.content.BroadcastReceiver pkgReceiver = new android.content.BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { appsChanged = true; }
+        @Override public void onReceive(Context c, Intent i) {
+            appsChanged = true;
+            syncStates(); // bloatware enabled/disabled: the optimization row updates right away
+        }
     };
 
     @Override protected void onCreate(Bundle b) {
@@ -83,7 +86,8 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() {
-        refreshOptimizer(); // the user may have disabled an app or changed a setting meanwhile
+        syncStates(); // the user may have disabled an app or changed a setting meanwhile
+        watchSettings(true);
         HomeGuardService.endStockVisit();
         super.onResume();
         // Rebuild only when a new config.json was pushed or apps changed; otherwise just refocus.
@@ -99,6 +103,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        watchSettings(false);
         handler.removeCallbacks(tick);
         if (monitor != null) monitor.stop();
     }
@@ -429,19 +434,71 @@ public class MainActivity extends Activity {
 
     private Tile adbTile() {
         final String prefix = getString(R.string.usb_debugging) + ": ";
-        boolean on = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
-        return action(prefix + yesNo(on), R.drawable.ic_code, () -> {
-            boolean now = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
+        Tile t = action(prefix + yesNo(adbOn()), R.drawable.ic_code, () -> {
+            boolean now = adbOn();
             try {
                 Settings.Global.putInt(getContentResolver(), Settings.Global.ADB_ENABLED, now ? 0 : 1);
-                setLabel(getCurrentFocus(), prefix, prefix + yesNo(!now));
-                toast(getString(now ? R.string.toast_adb_off : R.string.toast_adb_on));
+                syncStates(); // labels come from the real setting, never from what we assumed
+                toast(getString(!adbOn() ? R.string.toast_adb_off : R.string.toast_adb_on));
             } catch (SecurityException e) {
                 // Permission not granted (installed without install.sh): open the developer options.
                 toast(getString(R.string.toast_no_permission));
                 start(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
             }
         });
+        adbToggle = t;
+        return t;
+    }
+
+    private Tile adbToggle;
+
+    private boolean adbOn() {
+        return Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
+    }
+
+    /**
+     * Single source of truth: every tile showing a system setting re-reads it here, so the
+     * "Startup" switch and the optimization row can never disagree.
+     */
+    private void syncStates() {
+        if (adbToggle != null && adbToggle.labelView != null) {
+            adbToggle.labelView.setText(getString(R.string.usb_debugging) + ": " + yesNo(adbOn()));
+        }
+        refreshOptimizer();
+    }
+
+    /** Calls syncStates() as soon as any watched system setting changes, whoever changes it. */
+    private final android.database.ContentObserver settingsWatcher =
+            new android.database.ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override public void onChange(boolean selfChange) { syncStates(); }
+            };
+
+    /** Free storage has no change notification: re-check every few seconds while on screen. */
+    private final Runnable storagePoll = new Runnable() {
+        @Override public void run() {
+            syncStates();
+            handler.postDelayed(this, 5_000);
+        }
+    };
+
+    private void watchSettings(boolean on) {
+        android.content.ContentResolver cr = getContentResolver();
+        handler.removeCallbacks(storagePoll);
+        if (!on) {
+            cr.unregisterContentObserver(settingsWatcher);
+            return;
+        }
+        handler.postDelayed(storagePoll, 5_000);
+        for (android.net.Uri u : new android.net.Uri[]{
+                Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
+                Settings.Global.getUriFor(Settings.Global.WINDOW_ANIMATION_SCALE),
+                Settings.Global.getUriFor(Settings.Global.TRANSITION_ANIMATION_SCALE),
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                Settings.Secure.getUriFor("screensaver_components"),
+                Settings.Secure.getUriFor("screensaver_enabled"),
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)}) {
+            cr.registerContentObserver(u, false, settingsWatcher);
+        }
     }
 
     private static final String STOCK_HOME = "com.google.android.tvlauncher";
@@ -545,7 +602,7 @@ public class MainActivity extends Activity {
             t.open = () -> {
                 String msg = optimizer.fix(id);
                 if (msg != null) toast(msg);
-                refreshOptimizer();
+                syncStates();
             };
             t.key = "opt:" + id;
             optTiles.add(t);
