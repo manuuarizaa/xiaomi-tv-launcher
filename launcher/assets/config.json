@@ -114,5 +114,6 @@
   "keyMap": {
     "192": "com.mediatek.wwtv.tvcenter"
   },
-  "autoStartTv": true
+  "autoStartTv": true,
+  "userHidden": []
 }

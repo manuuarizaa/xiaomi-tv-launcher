@@ -45,7 +45,16 @@
     <string name="response">Response: %1$d ms</string>
     <string name="error">Error</string>
     <string name="no_internet">No internet connection</string>
-    <string name="hidden_toast">%1$s hidden. Still in Settings → Apps</string>
+    <string name="hidden_toast">%1$s hidden. Show it again from \"Hidden\" at the end of All apps</string>
+    <string name="hidden_drawer">Hidden (%1$d)</string>
+    <string name="hidden_title">Hidden apps</string>
+    <string name="hidden_hint">Choose an app to show it again</string>
+    <string name="hidden_none">No hidden apps</string>
+    <string name="unhidden_toast">%1$s is visible again</string>
+    <string name="fav_add">Add to favourites</string>
+    <string name="fav_remove">Remove from favourites</string>
+    <string name="fav_added">%1$s added to favourites</string>
+    <string name="fav_removed">%1$s removed from favourites</string>
     <string name="move_hint">Move with ◀ ▶ · press OK to save</string>
     <string name="save_failed">Couldn\'t save the order</string>
     <string name="menu_size">Size: %1$s</string>

@@ -44,7 +44,16 @@
     <string name="response">Antwortzeit: %1$d ms</string>
     <string name="error">Fehler</string>
     <string name="no_internet">Keine Internetverbindung</string>
-    <string name="hidden_toast">%1$s ausgeblendet. Weiterhin unter Einstellungen → Apps</string>
+    <string name="hidden_toast">%1$s ausgeblendet. Wieder anzeigen über „Ausgeblendet“ am Ende von Alle Apps</string>
+    <string name="hidden_drawer">Ausgeblendet (%1$d)</string>
+    <string name="hidden_title">Ausgeblendete Apps</string>
+    <string name="hidden_hint">Wähle eine App, um sie wieder anzuzeigen</string>
+    <string name="hidden_none">Keine ausgeblendeten Apps</string>
+    <string name="unhidden_toast">%1$s ist wieder sichtbar</string>
+    <string name="fav_add">Zu Favoriten hinzufügen</string>
+    <string name="fav_remove">Aus Favoriten entfernen</string>
+    <string name="fav_added">%1$s zu Favoriten hinzugefügt</string>
+    <string name="fav_removed">%1$s aus Favoriten entfernt</string>
     <string name="move_hint">Mit ◀ ▶ verschieben · OK zum Speichern</string>
     <string name="save_failed">Reihenfolge konnte nicht gespeichert werden</string>
     <string name="menu_size">Größe: %1$s</string>

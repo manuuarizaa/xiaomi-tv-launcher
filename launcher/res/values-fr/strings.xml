@@ -44,7 +44,16 @@
     <string name="response">Réponse : %1$d ms</string>
     <string name="error">Erreur</string>
     <string name="no_internet">Pas de connexion internet</string>
-    <string name="hidden_toast">%1$s masquée. Toujours dans Paramètres → Applications</string>
+    <string name="hidden_toast">%1$s masquée. Réaffichez-la depuis « Masquées », à la fin de Toutes les applications</string>
+    <string name="hidden_drawer">Masquées (%1$d)</string>
+    <string name="hidden_title">Applis masquées</string>
+    <string name="hidden_hint">Choisissez une appli pour la réafficher</string>
+    <string name="hidden_none">Aucune appli masquée</string>
+    <string name="unhidden_toast">%1$s est de nouveau visible</string>
+    <string name="fav_add">Ajouter aux favoris</string>
+    <string name="fav_remove">Retirer des favoris</string>
+    <string name="fav_added">%1$s ajoutée aux favoris</string>
+    <string name="fav_removed">%1$s retirée des favoris</string>
     <string name="move_hint">Déplacez avec ◀ ▶ · OK pour enregistrer</string>
     <string name="save_failed">Impossible d\'enregistrer l\'ordre</string>
     <string name="menu_size">Taille : %1$s</string>

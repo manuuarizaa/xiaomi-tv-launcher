@@ -277,6 +277,8 @@ public class MainActivity extends Activity {
         JSONArray h = cfg.optJSONArray("hidden");
         if (h != null) for (int i = 0; i < h.length(); i++) hidden.add(h.optString(i));
         hidden.add(getPackageName());
+        JSONArray uh = cfg.optJSONArray("userHidden"); // hidden by the user from the app menu
+        if (uh != null) for (int i = 0; i < uh.length(); i++) hidden.add(uh.optString(i));
 
         // Every launchable TV app, by package.
         Map<String, ResolveInfo> all = new LinkedHashMap<>();
@@ -328,6 +330,7 @@ public class MainActivity extends Activity {
             out.add(t);
             shown.add(pkg);
         }
+        if (s.optBoolean("includeRest", false)) out.add(hiddenDrawerTile());
         return out;
     }
 
@@ -636,6 +639,83 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ---------- favourites and hidden apps ---------- */
+
+    /** The favourites row: the first apps section with a fixed list ("items", no "includeRest"). */
+    static JSONObject favouritesSection(JSONObject cfg) {
+        JSONArray secs = cfg.optJSONArray("sections");
+        for (int i = 0; secs != null && i < secs.length(); i++) {
+            JSONObject s = secs.optJSONObject(i);
+            if (s != null && "apps".equals(s.optString("type", "apps")) && !s.optBoolean("includeRest", false)) {
+                if (s.optJSONArray("items") == null) try { s.put("items", new JSONArray()); } catch (Exception ignored) { }
+                return s;
+            }
+        }
+        return null;
+    }
+
+    static JSONArray favourites(JSONObject cfg) {
+        JSONObject s = favouritesSection(cfg);
+        return s == null ? null : s.optJSONArray("items");
+    }
+
+    /** Installed apps the user hid from the app menu. */
+    private List<String> userHidden() {
+        List<String> out = new ArrayList<>();
+        JSONArray uh = cfg.optJSONArray("userHidden");
+        for (int i = 0; uh != null && i < uh.length(); i++) {
+            String p = uh.optString(i);
+            try {
+                getPackageManager().getApplicationInfo(p, 0);
+                out.add(p);
+            } catch (Exception uninstalled) { }
+        }
+        return out;
+    }
+
+    private Tile hiddenDrawerTile() {
+        Tile t = action(getString(R.string.hidden_drawer, userHidden().size()), R.drawable.ic_hidden, this::openHiddenDrawer);
+        t.key = "hiddenDrawer";
+        return t;
+    }
+
+    /** The drawer: every app the user hid; picking one shows it again. */
+    private void openHiddenDrawer() {
+        final List<String> pkgs = userHidden();
+        if (pkgs.isEmpty()) {
+            toast(getString(R.string.hidden_none));
+            return;
+        }
+        PackageManager pm = getPackageManager();
+        List<String> labels = new ArrayList<>();
+        List<Drawable> icons = new ArrayList<>();
+        for (String p : pkgs) {
+            try {
+                labels.add(pm.getApplicationLabel(pm.getApplicationInfo(p, 0)).toString());
+                icons.add(pm.getApplicationIcon(p));
+            } catch (Exception e) {
+                labels.add(p);
+                icons.add(null);
+            }
+        }
+        int text = Config.color(theme, "text", "#F5F5F7"), sub = Config.color(theme, "subtext", "#8E8E93");
+        Typeface face = Typeface.create(theme.optString("font", "sans-serif-light"), Typeface.NORMAL);
+        AppMenu.pickList(this, getString(R.string.hidden_title), getString(R.string.hidden_hint), labels, icons,
+                v -> dp(v), text, sub, face, index -> {
+                    try {
+                        JSONObject full = Config.load(this);
+                        JSONArray uh = full.optJSONArray("userHidden"), next = new JSONArray();
+                        for (int i = 0; uh != null && i < uh.length(); i++) {
+                            if (!pkgs.get(index).equals(uh.optString(i))) next.put(uh.optString(i));
+                        }
+                        full.put("userHidden", next);
+                        saveConfig(full);
+                        rebuildKeepingFocus();
+                        toast(getString(R.string.unhidden_toast, labels.get(index)));
+                    } catch (Exception ignored) { }
+                });
+    }
+
     private String keepFocusKey;
     private View keepFocusView;
 
@@ -843,11 +923,33 @@ public class MainActivity extends Activity {
         Typeface face = Typeface.create(theme.optString("font", "sans-serif-light"), Typeface.NORMAL);
         AppMenu.show(this, t.pkg, t.label, t.icon, v -> dp(v), text, sub, face, new AppMenu.Actions() {
             @Override public void move() { startMoving(box, frame); }
+            @Override public boolean isFavourite() {
+                JSONArray items = favourites(cfg);
+                for (int i = 0; items != null && i < items.length(); i++) if (t.pkg.equals(items.optString(i))) return true;
+                return false;
+            }
+            @Override public void toggleFavourite() {
+                try {
+                    JSONObject full = Config.load(MainActivity.this);
+                    JSONArray items = favourites(full);
+                    if (items == null) return;
+                    boolean was = false;
+                    JSONArray next = new JSONArray();
+                    for (int i = 0; i < items.length(); i++) {
+                        if (t.pkg.equals(items.optString(i))) was = true; else next.put(items.optString(i));
+                    }
+                    if (!was) next.put(t.pkg);
+                    favouritesSection(full).put("items", next);
+                    saveConfig(full);
+                    rebuildKeepingFocus();
+                    toast(getString(was ? R.string.fav_removed : R.string.fav_added, t.label));
+                } catch (Exception ignored) { }
+            }
             @Override public void hide() {
                 try {
                     JSONObject full = Config.load(MainActivity.this);
-                    JSONArray h = full.optJSONArray("hidden");
-                    if (h == null) full.put("hidden", h = new JSONArray());
+                    JSONArray h = full.optJSONArray("userHidden");
+                    if (h == null) full.put("userHidden", h = new JSONArray());
                     h.put(t.pkg);
                     saveConfig(full);
                     build();

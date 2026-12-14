@@ -22,7 +22,8 @@ work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibili
 - **Live TV first**: a highlighted TV tile, Live TV opens when the TV wakes up or boots, and the
   **Mi button** on the remote opens Live TV (any button can be remapped).
 - **App menu**: hold **OK** on an app to see its size and RAM use, and to move it (◀ ▶, then **OK**),
-  open its system info, hide it or uninstall it.
+  add it to or remove it from the favourites row, open its system info, hide it or uninstall it.
+- **Hidden apps drawer** at the end of All apps: shows every app you hid; pick one to show it again.
 - **"Inicio" row** on the home screen: switch auto-opening Live TV on power-on on/off, switch USB
   debugging on/off, open Google's launcher once, and pick the default launcher (this one or Google TV). With Google TV as default, open **Ariza TV**
   from its apps row and pick it again.
@@ -127,7 +128,8 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `sections[].items` | Package names in order (`"settings"` adds a settings tile) |
 | `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |
 | `sections[].liveTvTile`, `liveTvHero`, `settingsTile`, `hide` | Inputs-row options |
-| `hidden` | Packages never shown |
+| `hidden` | System packages never shown |
+| `userHidden` | Apps hidden from the app menu; listed in the "Hidden" drawer at the end of All apps, where they can be shown again |
 | `liveTvPackage` | Live TV app (`com.mediatek.wwtv.tvcenter` on Xiaomi). Opening it always switches the source to the antenna |
 | `tunerInputId` | Force a specific tuner (default: the main one, `.../TunerInputService/HW0`) |
 | `onWake`, `onBoot` | App opened when the TV wakes / boots (`""` for none) |

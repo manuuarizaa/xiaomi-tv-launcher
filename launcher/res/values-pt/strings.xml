@@ -44,7 +44,16 @@
     <string name="response">Resposta: %1$d ms</string>
     <string name="error">Erro</string>
     <string name="no_internet">Sem conexão com a internet</string>
-    <string name="hidden_toast">%1$s oculto. Continua em Configurações → Apps</string>
+    <string name="hidden_toast">%1$s oculto. Mostre de novo em \"Ocultos\", no fim de Todos os apps</string>
+    <string name="hidden_drawer">Ocultos (%1$d)</string>
+    <string name="hidden_title">Apps ocultos</string>
+    <string name="hidden_hint">Escolha um app para mostrá-lo de novo</string>
+    <string name="hidden_none">Nenhum app oculto</string>
+    <string name="unhidden_toast">%1$s está visível de novo</string>
+    <string name="fav_add">Adicionar aos favoritos</string>
+    <string name="fav_remove">Remover dos favoritos</string>
+    <string name="fav_added">%1$s adicionado aos favoritos</string>
+    <string name="fav_removed">%1$s removido dos favoritos</string>
     <string name="move_hint">Mova com ◀ ▶ · OK para salvar</string>
     <string name="save_failed">Não foi possível salvar a ordem</string>
     <string name="menu_size">Tamanho: %1$s</string>

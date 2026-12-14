@@ -40,6 +40,8 @@ final class AppMenu {
     interface Actions {
         void move();
         void hide();
+        boolean isFavourite();
+        void toggleFavourite();
     }
 
     static void show(Context c, String pkg, String label, Drawable icon, IntUnaryOperator dp,
@@ -101,6 +103,8 @@ final class AppMenu {
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setPadding(0, dp.applyAsInt(16), 0, 0);
         View first = button(c, buttons, c.getString(R.string.move), dp, text, face, () -> { d.dismiss(); actions.move(); });
+        button(c, buttons, c.getString(actions.isFavourite() ? R.string.fav_remove : R.string.fav_add), dp, text, face,
+                () -> { d.dismiss(); actions.toggleFavourite(); });
         button(c, buttons, c.getString(R.string.app_info), dp, text, face, () -> {
             d.dismiss();
             start(c, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
@@ -132,6 +136,54 @@ final class AppMenu {
                 ram.setText(c.getString(R.string.menu_ram, r));
             });
         }).start();
+    }
+
+    interface Pick { void picked(int index); }
+
+    /** Same look as the app menu: a title, a hint and one row per app (icon + name). */
+    static void pickList(Context c, String title, String hint, java.util.List<String> labels,
+                         java.util.List<Drawable> icons, IntUnaryOperator dp, int text, int sub, Typeface face, Pick pick) {
+        Dialog d = new Dialog(c);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp.applyAsInt(28), dp.applyAsInt(24), dp.applyAsInt(28), dp.applyAsInt(20));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF01C1C1E);
+        bg.setCornerRadius(dp.applyAsInt(22));
+        box.setBackground(bg);
+        box.addView(text(c, title, text, 20, Typeface.create("sans-serif-medium", Typeface.NORMAL)));
+        TextView h = text(c, hint, sub, 13, face);
+        h.setPadding(0, dp.applyAsInt(4), 0, dp.applyAsInt(10));
+        box.addView(h);
+        LinearLayout list = new LinearLayout(c);
+        list.setOrientation(LinearLayout.VERTICAL);
+        View first = null;
+        for (int i = 0; i < labels.size(); i++) {
+            final int index = i;
+            View row = button(c, list, labels.get(i), dp, text, face, () -> { d.dismiss(); pick.picked(index); });
+            Drawable ic = icons.get(i);
+            if (ic != null) {
+                ic = ic.getConstantState() != null ? ic.getConstantState().newDrawable().mutate() : ic;
+                int sz = dp.applyAsInt(28);
+                ic.setBounds(0, 0, sz, sz);
+                ((TextView) row).setCompoundDrawables(ic, null, null, null);
+                ((TextView) row).setCompoundDrawablePadding(dp.applyAsInt(14));
+            }
+            if (first == null) first = row;
+        }
+        android.widget.ScrollView sv = new android.widget.ScrollView(c);
+        sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(-1, -2));
+        d.setContentView(box);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            w.setLayout(dp.applyAsInt(380), -2);
+            w.setDimAmount(0.6f);
+        }
+        d.show();
+        if (first != null) first.requestFocus();
     }
 
     /** App + data + cache via StorageStatsManager (needs usage access); else just the APK files. */

@@ -44,7 +44,16 @@
     <string name="response">Відгук: %1$d мс</string>
     <string name="error">Помилка</string>
     <string name="no_internet">Немає підключення до інтернету</string>
-    <string name="hidden_toast">%1$s приховано. Доступно в Налаштування → Застосунки</string>
+    <string name="hidden_toast">%1$s приховано. Повернути можна в «Приховані» наприкінці «Усі застосунки»</string>
+    <string name="hidden_drawer">Приховані (%1$d)</string>
+    <string name="hidden_title">Приховані застосунки</string>
+    <string name="hidden_hint">Виберіть застосунок, щоб знову показати його</string>
+    <string name="hidden_none">Немає прихованих застосунків</string>
+    <string name="unhidden_toast">%1$s знову видно</string>
+    <string name="fav_add">Додати в улюблені</string>
+    <string name="fav_remove">Прибрати з улюблених</string>
+    <string name="fav_added">%1$s додано в улюблені</string>
+    <string name="fav_removed">%1$s прибрано з улюблених</string>
     <string name="move_hint">Переміщуйте ◀ ▶ · OK, щоб зберегти</string>
     <string name="save_failed">Не вдалося зберегти порядок</string>
     <string name="menu_size">Розмір: %1$s</string>

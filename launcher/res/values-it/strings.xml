@@ -44,7 +44,16 @@
     <string name="response">Risposta: %1$d ms</string>
     <string name="error">Errore</string>
     <string name="no_internet">Nessuna connessione a internet</string>
-    <string name="hidden_toast">%1$s nascosta. Resta in Impostazioni → App</string>
+    <string name="hidden_toast">%1$s nascosta. Mostrala di nuovo da \"Nascoste\", in fondo a Tutte le app</string>
+    <string name="hidden_drawer">Nascoste (%1$d)</string>
+    <string name="hidden_title">App nascoste</string>
+    <string name="hidden_hint">Scegli un\'app per mostrarla di nuovo</string>
+    <string name="hidden_none">Nessuna app nascosta</string>
+    <string name="unhidden_toast">%1$s è di nuovo visibile</string>
+    <string name="fav_add">Aggiungi ai preferiti</string>
+    <string name="fav_remove">Rimuovi dai preferiti</string>
+    <string name="fav_added">%1$s aggiunta ai preferiti</string>
+    <string name="fav_removed">%1$s rimossa dai preferiti</string>
     <string name="move_hint">Sposta con ◀ ▶ · OK per salvare</string>
     <string name="save_failed">Impossibile salvare l\'ordine</string>
     <string name="menu_size">Dimensione: %1$s</string>
