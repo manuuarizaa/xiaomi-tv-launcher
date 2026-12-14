@@ -43,8 +43,8 @@ in this order, and check each step's result before moving on. Explain things to 
    and ask which ones I want as favourites, in what order. Put them in the first section's
    `items` in `launcher/assets/config.json`, add system or junk packages to `hidden`, run
    `launcher/push-config.sh` and show me a new screenshot.
-7. **Wrap up**: tell me to reboot the TV once, how to reorder apps with the remote (hold OK, ◀ ▶,
-   OK) and how to undo everything (`scripts/restore.sh`). Recommend turning *USB debugging* off
+7. **Wrap up**: tell me to reboot the TV once, how to use the app menu (hold OK on an app: move, info, hide, uninstall), the
+   "TV al encender" switch and how to undo everything (`scripts/restore.sh`). Recommend turning *USB debugging* off
    when we're done.
 
 After that, I'll ask you for changes in plain words. For look and layout changes, edit

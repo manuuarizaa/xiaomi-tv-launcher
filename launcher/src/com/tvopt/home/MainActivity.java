@@ -97,6 +97,10 @@ public class MainActivity extends Activity {
         if (monitor != null) monitor.stop();
     }
 
+    @Override public void onUserInteraction() {
+        HomeGuardService.markUserActive(this); // keeps a late BOOT_COMPLETED from opening Live TV
+    }
+
     @Override public void onBackPressed() {
         if (firstTile != null) firstTile.requestFocus();
     }
@@ -173,6 +177,7 @@ public class MainActivity extends Activity {
             String type = s.optString("type", "apps");
             View above = null;
             if ("inputs".equals(type)) tiles = inputTiles(s);
+            else if ("toggles".equals(type)) tiles = toggleTiles(s);
             else if ("monitor".equals(type)) {
                 monitor = new Monitor(this, this::dp, text, sub, Config.color(theme, "tile", "#26FFFFFF"),
                         dp(theme.optInt("cornerRadius", 18)), face);
@@ -216,7 +221,9 @@ public class MainActivity extends Activity {
         }
 
         setContentView(root);
-        if (firstTile != null) firstTile.requestFocus();
+        View target = focusTarget != null ? focusTarget : firstTile;
+        focusTarget = null;
+        if (target != null) target.requestFocus();
     }
 
     private void updateClock() {
@@ -366,6 +373,48 @@ public class MainActivity extends Activity {
         return out;
     }
 
+    /** On/off switches stored in config.json. Items: "autoStartTv". */
+    private List<Tile> toggleTiles(JSONObject s) {
+        List<Tile> out = new ArrayList<>();
+        JSONArray items = s.optJSONArray("items");
+        if (items == null) items = new JSONArray().put("autoStartTv");
+        for (int i = 0; i < items.length(); i++) {
+            final String key = items.optString(i);
+            if (!"autoStartTv".equals(key)) continue;
+            final boolean on = cfg.optBoolean(key, true);
+            Tile t = action("TV al encender: " + (on ? "Sí" : "No"), R.drawable.ic_tv, () -> {
+                try {
+                    JSONObject full = Config.load(this);
+                    full.put(key, !on);
+                    saveConfig(full);
+                    android.widget.Toast.makeText(this, !on ? "La TV se abrirá al encender"
+                            : "Al encender se quedará en esta pantalla", android.widget.Toast.LENGTH_SHORT).show();
+                    rebuildFocusing("TV al encender");
+                } catch (Exception ignored) { }
+            });
+            t.hero = on; // highlighted when on
+            out.add(t);
+        }
+        return out;
+    }
+
+    /** Writes the on-device config.json (pull-config.sh brings it back to the repo). */
+    private void saveConfig(JSONObject full) throws Exception {
+        java.io.File f = Config.externalFile(this);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            out.write(full.toString(2).getBytes("UTF-8"));
+        }
+        loadedStamp = Config.stamp(this);
+        cfg = full;
+    }
+
+    /** Rebuilds the screen and focuses the tile whose label starts with the given text. */
+    private void rebuildFocusing(String labelPrefix) {
+        focusPrefix = labelPrefix;
+        build();
+        focusPrefix = null;
+    }
+
     private Tile action(String label, int icon, Runnable run) {
         Tile t = new Tile();
         t.label = label;
@@ -477,29 +526,57 @@ public class MainActivity extends Activity {
             boolean held = ev.getRepeatCount() > 0 || ev.isLongPress()
                     || ev.getEventTime() - ev.getDownTime() > 600;
             if (ev.getAction() == KeyEvent.ACTION_DOWN && held && t.pkg != null && !longPressed) {
-                startMoving(box, frame);
+                longPressed = true;
+                showMenu(t, box, frame);
                 return true;
             }
             if (ev.getAction() == KeyEvent.ACTION_UP) {
                 if (longPressed) longPressed = false;
-                else if (held && t.pkg != null) startMoving(box, frame); // remotes that don't auto-repeat
+                else if (held && t.pkg != null) showMenu(t, box, frame); // remotes that don't auto-repeat
                 else t.open.run();
             }
             return true;
         });
         if (firstTile == null) firstTile = card;
+        if (focusPrefix != null && t.label.startsWith(focusPrefix)) focusTarget = card;
         return box;
     }
 
     /* ---------- move mode (reorder apps with the remote) ---------- */
 
+    private String focusPrefix;
+    private View focusTarget;
     private View moving, movingFrame;
     private boolean longPressed;
+
+    /** Long press on an app: info and actions. "settings" has no app behind it: move only. */
+    private void showMenu(Tile t, View box, View frame) {
+        if ("settings".equals(t.pkg)) {
+            startMoving(box, frame);
+            return;
+        }
+        int text = Config.color(theme, "text", "#F5F5F7"), sub = Config.color(theme, "subtext", "#8E8E93");
+        Typeface face = Typeface.create(theme.optString("font", "sans-serif-light"), Typeface.NORMAL);
+        AppMenu.show(this, t.pkg, t.label, t.icon, v -> dp(v), text, sub, face, new AppMenu.Actions() {
+            @Override public void move() { startMoving(box, frame); }
+            @Override public void hide() {
+                try {
+                    JSONObject full = Config.load(MainActivity.this);
+                    JSONArray h = full.optJSONArray("hidden");
+                    if (h == null) full.put("hidden", h = new JSONArray());
+                    h.put(t.pkg);
+                    saveConfig(full);
+                    build();
+                    android.widget.Toast.makeText(MainActivity.this, t.label + " oculta. Sigue en Ajustes → Apps",
+                            android.widget.Toast.LENGTH_LONG).show();
+                } catch (Exception ignored) { }
+            }
+        });
+    }
 
     private void startMoving(View box, View frame) {
         moving = box;
         movingFrame = frame;
-        longPressed = true;
         frame.animate().scaleX(1.2f).scaleY(1.2f).alpha(0.85f).setDuration(160).start();
         android.widget.Toast.makeText(this, "Mueve con ◀ ▶ · pulsa OK para guardar", android.widget.Toast.LENGTH_SHORT).show();
     }
@@ -547,15 +624,9 @@ public class MainActivity extends Activity {
         movingFrame = null;
         longPressed = false;
         try {
-            // Persist the new order into the on-device config (pull-config.sh brings it back to the repo).
             JSONObject full = Config.load(this);
             full.getJSONArray("sections").getJSONObject(section).put("items", order);
-            java.io.File f = Config.externalFile(this);
-            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
-                out.write(full.toString(2).getBytes("UTF-8"));
-            }
-            loadedStamp = Config.stamp(this);
-            cfg = full;
+            saveConfig(full);
         } catch (Exception e) {
             android.widget.Toast.makeText(this, "No se pudo guardar el orden", android.widget.Toast.LENGTH_SHORT).show();
         }

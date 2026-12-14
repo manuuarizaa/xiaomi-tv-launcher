@@ -9,5 +9,9 @@ adb -s "$TV" shell settings delete secure enabled_accessibility_services >/dev/n
 sleep 1
 adb -s "$TV" shell settings put secure enabled_accessibility_services com.tvopt.home/com.tvopt.home.HomeGuardService
 adb -s "$TV" shell settings put secure accessibility_enabled 1
+# App menu (hold OK on an app): app size needs usage access, current RAM needs DUMP.
+adb -s "$TV" shell appops set com.tvopt.home GET_USAGE_STATS allow
+adb -s "$TV" shell pm grant com.tvopt.home android.permission.DUMP 2>/dev/null || true
+adb -s "$TV" shell pm grant com.tvopt.home android.permission.PACKAGE_USAGE_STATS 2>/dev/null || true
 adb -s "$TV" shell cmd package set-home-activity com.tvopt.home/.MainActivity >/dev/null
 TV="$TV" ./push-config.sh 2>/dev/null

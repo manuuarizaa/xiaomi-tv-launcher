@@ -74,6 +74,9 @@ The full end-to-end install flow, written as a prompt, is in [docs/AGENT_PROMPT.
 - Never disable `com.google.android.tvlauncher` (it breaks CH+/CH- on terrestrial TV),
   `com.xiaomi.floatingframe`, `com.xiaomi.mitv.updateservice` or `com.mitv.tvlock`.
 - Disable, don't uninstall, system packages (`pm disable-user --user 0`), so `restore.sh` works.
+- The app menu's size and RAM need `appops GET_USAGE_STATS`, `PACKAGE_USAGE_STATS` and `DUMP`
+  granted over adb (`install.sh`/`deploy.sh` do it). Android 10 lets no app measure another app's
+  RAM directly: the menu shows the system's latest sample, marked as approximate.
 - Validate `config.json` before pushing (`push-config.sh` refuses broken JSON).
 - Code, comments and docs are in English. UI strings follow the user's language (currently Spanish);
   talk to the user in their language.

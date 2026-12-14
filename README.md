@@ -19,7 +19,9 @@ work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibili
   the focused tile, thin line icons.
 - **Live TV first**: a highlighted TV tile, Live TV opens when the TV wakes up or boots, and the
   **Mi button** on the remote opens Live TV (any button can be remapped).
-- **Reorder apps with the remote**: hold **OK** on an app, move it with ◀ ▶, press **OK** to save.
+- **App menu**: hold **OK** on an app to see its size and RAM use, and to move it (◀ ▶, then **OK**),
+  open its system info, hide it or uninstall it.
+- **"TV al encender" switch** on the home screen: turn auto-opening Live TV on power-on on or off.
 - **Monitoring**: RAM, storage, Wi‑Fi signal and live traffic, internet speed test, uptime, and
   shortcuts to free RAM and open app, network and storage settings.
 - **Screensaver**: the same wallpaper drifting slowly with a large clock.
@@ -36,7 +38,9 @@ service (`HomeGuardService`) that:
 - catches the Home button and sends you to this launcher (the stock Inputs panel, opened by the
   remote's Input button, is left alone). If the system still shows the stock Home
   for a moment, the service switches away from it straight after;
-- opens the `onWake` app (Live TV) when the screen turns on;
+- opens the `onWake` app (Live TV) when the screen turns on, and the `onBoot` app after a cold
+  boot unless Live TV was already opened or a key was pressed (Android delivers the boot
+  notice up to a minute late);
 - maps remote buttons to apps (`keyMap`).
 
 The stock Google TV launcher is kept installed on purpose: disabling it breaks the channel keys on
@@ -107,7 +111,7 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `wallpaper.base`, `wallpaper.colors` | Background colour and up to 4 glow colours (also used by the screensaver) |
 | `header.clock`, `date`, `clockSize`, `weather` | Header contents |
 | `header.weatherLat`, `weatherLon` | Fixed weather location (otherwise approximated from your IP) |
-| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs` or `monitor` |
+| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs`, `toggles` (`items: ["autoStartTv"]`) or `monitor` |
 | `sections[].items` | Package names in order (`"settings"` adds a settings tile) |
 | `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |
 | `sections[].liveTvTile`, `liveTvHero`, `settingsTile`, `hide` | Inputs-row options |
@@ -115,6 +119,7 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `liveTvPackage` | Live TV app (`com.mediatek.wwtv.tvcenter` on Xiaomi). Opening it always switches the source to the antenna |
 | `tunerInputId` | Force a specific tuner (default: the main one, `.../TunerInputService/HW0`) |
 | `onWake`, `onBoot` | App opened when the TV wakes / boots (`""` for none) |
+| `autoStartTv` | Master switch for `onWake`/`onBoot`; flipped by the home-screen switch |
 | `keyMap` | `{"keycode": "package"}`. `192` is the Mi button. Find others with `adb shell getevent -l` |
 | `overrideHome` | `false` gives Home back to the stock launcher |
 

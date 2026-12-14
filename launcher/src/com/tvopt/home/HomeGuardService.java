@@ -56,6 +56,7 @@ public class HomeGuardService extends AccessibilityService {
 
     /** Catch the Home button before the system does, so the stock launcher never shows up. */
     @Override protected boolean onKeyEvent(android.view.KeyEvent ev) {
+        markUserActive(this);
         // Custom buttons: "keyMap": {"192": "com.package"} opens that app (192 = Mi button).
         JSONObject map = Config.load(this).optJSONObject("keyMap");
         String target = map != null ? map.optString(String.valueOf(ev.getKeyCode()), "") : "";
@@ -102,15 +103,35 @@ public class HomeGuardService extends AccessibilityService {
         }
     }
 
+    static int bootCount(Context c) {
+        return android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, -1);
+    }
+
+    private static boolean userActiveThisBoot;
+
+    /** Remembers that the user pressed a remote key since boot. */
+    static void markUserActive(Context c) {
+        if (userActiveThisBoot) return;
+        userActiveThisBoot = true;
+        c.getSharedPreferences("state", Context.MODE_PRIVATE).edit().putInt("activeInBoot", bootCount(c)).apply();
+    }
+
+    /** "autoStartTv" in config: the toggle on the home screen. */
+    static boolean autoStart(Context c) {
+        return Config.load(c).optBoolean("autoStartTv", true);
+    }
+
     static void openOnWake(Context c, String key) {
+        if (!autoStart(c)) return;
         String pkg = Config.load(c).optString(key, "");
         if (pkg.isEmpty()) return;
         android.content.SharedPreferences prefs = c.getSharedPreferences("state", Context.MODE_PRIVATE);
-        // Android's boot counter identifies this boot.
-        int boot = android.provider.Settings.Global.getInt(c.getContentResolver(), android.provider.Settings.Global.BOOT_COUNT, -1);
-        // BOOT_COMPLETED arrives on slow TVs up to a minute after the screen turned on, when the
-        // app was already opened and the user may be browsing the menu: don't yank them back.
-        if ("onBoot".equals(key) && boot >= 0 && prefs.getInt("openedInBoot", -2) == boot) return;
+        int boot = bootCount(c);
+        // BOOT_COMPLETED reaches this app up to a minute after the screen turned on. By then the
+        // firmware (or SCREEN_ON) has usually opened Live TV already, and the user may be browsing:
+        // only act if nothing was opened and no key was pressed since boot.
+        if ("onBoot".equals(key) && boot >= 0
+                && (prefs.getInt("openedInBoot", -2) == boot || prefs.getInt("activeInBoot", -2) == boot)) return;
         prefs.edit().putInt("openedInBoot", boot).apply();
         launch(c, pkg);
     }

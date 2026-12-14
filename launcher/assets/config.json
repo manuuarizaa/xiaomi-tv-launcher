@@ -64,6 +64,14 @@
       "tileHeight": 63
     },
     {
+      "title": "Inicio",
+      "type": "toggles",
+      "items": [
+        "autoStartTv"
+      ],
+      "tileWidth": 200
+    },
+    {
       "title": "Monitorización",
       "type": "monitor",
       "tileWidth": 112,
@@ -97,5 +105,6 @@
   },
   "keyMap": {
     "192": "com.mediatek.wwtv.tvcenter"
-  }
+  },
+  "autoStartTv": true
 }
