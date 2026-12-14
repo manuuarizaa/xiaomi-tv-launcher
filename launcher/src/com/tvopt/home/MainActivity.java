@@ -1,0 +1,613 @@
+package com.tvopt.home;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.media.tv.TvContract;
+import android.media.tv.TvInputInfo;
+import android.media.tv.TvInputManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.format.DateFormat;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+public class MainActivity extends Activity {
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private long loadedStamp = -1;
+    private JSONObject cfg, theme;
+    private TextView clock, date;
+    private View firstTile;
+    private Monitor monitor;
+    private String weatherText;
+    private final Set<String> shown = new HashSet<>();
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            updateClock();
+            handler.postDelayed(this, 15_000);
+        }
+    };
+
+    private boolean appsChanged;
+    private final android.content.BroadcastReceiver pkgReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { appsChanged = true; }
+    };
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        android.content.IntentFilter f = new android.content.IntentFilter();
+        f.addAction(Intent.ACTION_PACKAGE_ADDED);
+        f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        f.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        f.addDataScheme("package");
+        registerReceiver(pkgReceiver, f);
+        build();
+    }
+
+    @Override protected void onDestroy() {
+        try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) { }
+        super.onDestroy();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        // Rebuild only when a new config.json was pushed or apps changed; otherwise just refocus.
+        if (appsChanged || Config.stamp(this) != loadedStamp) {
+            appsChanged = false;
+            build();
+        } else if (firstTile != null && getCurrentFocus() == null) {
+            firstTile.requestFocus();
+        }
+        handler.post(tick);
+        if (monitor != null) monitor.start();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        handler.removeCallbacks(tick);
+        if (monitor != null) monitor.stop();
+    }
+
+    @Override public void onBackPressed() {
+        if (firstTile != null) firstTile.requestFocus();
+    }
+
+    private int dp(float v) {
+        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
+    }
+
+    private void build() {
+        loadedStamp = Config.stamp(this);
+        cfg = Config.load(this);
+        theme = cfg.optJSONObject("theme");
+        if (theme == null) theme = new JSONObject();
+        firstTile = null;
+        if (monitor != null) monitor.stop();
+        monitor = null;
+        shown.clear();
+
+        int text = Config.color(theme, "text", "#F5F5F7");
+        int sub = Config.color(theme, "subtext", "#8E8E93");
+        Typeface face = Typeface.create(theme.optString("font", "sans-serif-light"), Typeface.NORMAL);
+
+        FrameLayout root = new FrameLayout(this);
+        JSONObject wp = wallpaperConfig(cfg);
+        root.addView(new AuroraView(this, Config.color(wp, "base", "#000000"), colors(wp)),
+                new FrameLayout.LayoutParams(-1, -1));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setClipChildren(false);
+        col.setClipToPadding(false);
+        int side = dp(theme.optInt("sidePadding", 56));
+        col.setPadding(side, dp(36), side, dp(48));
+        scroll.addView(col);
+        root.addView(scroll);
+
+        JSONObject header = cfg.optJSONObject("header");
+        if (header == null) header = new JSONObject();
+        if (header.optBoolean("clock", true)) {
+            clock = new TextView(this);
+            clock.setTextColor(text);
+            clock.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
+            clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, header.optInt("clockSize", 44));
+            col.addView(clock);
+            date = new TextView(this);
+            date.setTextColor(sub);
+            date.setTypeface(face);
+            date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            date.setPadding(0, 0, 0, dp(18));
+            date.setVisibility(header.optBoolean("date", true) ? View.VISIBLE : View.GONE);
+            col.addView(date);
+            updateClock();
+            if (header.optBoolean("weather", true)) {
+                Weather.get(header, w -> {
+                    weatherText = w;
+                    updateClock();
+                });
+            }
+        } else {
+            clock = null;
+            date = null;
+        }
+
+        JSONArray sections = cfg.optJSONArray("sections");
+        if (sections == null) sections = new JSONArray().put(new JSONObject());
+        for (int i = 0; i < sections.length(); i++) {
+            JSONObject s = sections.optJSONObject(i);
+            if (s == null) continue;
+            List<Tile> tiles;
+            String type = s.optString("type", "apps");
+            View above = null;
+            if ("inputs".equals(type)) tiles = inputTiles(s);
+            else if ("monitor".equals(type)) {
+                monitor = new Monitor(this, this::dp, text, sub, Config.color(theme, "tile", "#26FFFFFF"),
+                        dp(theme.optInt("cornerRadius", 18)), face);
+                above = monitor.statsRow(dp(s.optInt("statWidth", 150)), dp(s.optInt("statHeight", 74)));
+                tiles = monitorTiles(s);
+            } else {
+                tiles = appTiles(s);
+                for (Tile tile : tiles) tile.section = i;
+            }
+            if (tiles.isEmpty()) continue;
+
+            String title = s.optString("title", "");
+            if (!title.isEmpty()) {
+                TextView t = new TextView(this);
+                t.setText(title);
+                t.setTextColor(sub);
+                t.setTypeface(Typeface.create(face, Typeface.NORMAL));
+                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, theme.optInt("sectionTitleSize", 17));
+                t.setPadding(0, dp(14), 0, dp(6));
+                col.addView(t);
+            }
+            if (above != null) {
+                HorizontalScrollView ss = new HorizontalScrollView(this);
+                ss.setHorizontalScrollBarEnabled(false);
+                ss.setFocusable(false);
+                ss.setPadding(dp(15), dp(8), dp(10), 0);
+                ss.addView(above);
+                col.addView(ss);
+            }
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setClipChildren(false);
+            hs.setClipToPadding(false);
+            hs.setPadding(dp(10), dp(14), dp(10), dp(10));
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setClipChildren(false);
+            for (Tile tile : tiles) row.addView(tileView(tile, s, text, sub, face));
+            hs.addView(row);
+            col.addView(hs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+
+        setContentView(root);
+        if (firstTile != null) firstTile.requestFocus();
+    }
+
+    private void updateClock() {
+        if (clock == null) return;
+        long now = System.currentTimeMillis();
+        clock.setText(DateFormat.format(DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm", now));
+        String d = DateFormat.format("EEEE d 'de' MMMM", now).toString();
+        d = d.substring(0, 1).toUpperCase(Locale.getDefault()) + d.substring(1);
+        date.setText(weatherText != null ? d + "   ·   " + weatherText : d);
+        if (Config.stamp(this) != loadedStamp && moving == null) build();
+    }
+
+    /* ---------- tiles ---------- */
+
+    static final class Tile {
+        String label;
+        Drawable banner, icon;
+        Runnable open;
+        boolean labelInside;
+        boolean hero;
+        String pkg;       // package (or "settings") for app tiles; null for anything not reorderable
+        int section = -1; // index in config "sections"
+    }
+
+    private List<Tile> appTiles(JSONObject s) {
+        PackageManager pm = getPackageManager();
+        Set<String> hidden = new HashSet<>();
+        JSONArray h = cfg.optJSONArray("hidden");
+        if (h != null) for (int i = 0; i < h.length(); i++) hidden.add(h.optString(i));
+        hidden.add(getPackageName());
+
+        // Every launchable TV app, by package.
+        Map<String, ResolveInfo> all = new LinkedHashMap<>();
+        for (String cat : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            Intent q = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+            for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
+                if (!all.containsKey(ri.activityInfo.packageName)) all.put(ri.activityInfo.packageName, ri);
+            }
+        }
+
+        List<String> order = new ArrayList<>();
+        JSONArray items = s.optJSONArray("items");
+        if (items != null) for (int i = 0; i < items.length(); i++) order.add(items.optString(i));
+        if (s.optBoolean("includeRest", items == null)) {
+            List<ResolveInfo> rest = new ArrayList<>();
+            for (Map.Entry<String, ResolveInfo> e : all.entrySet()) {
+                if (!order.contains(e.getKey())) rest.add(e.getValue());
+            }
+            Collections.sort(rest, (a, b) -> a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString()));
+            for (ResolveInfo ri : rest) order.add(ri.activityInfo.packageName);
+        }
+
+        List<Tile> out = new ArrayList<>();
+        for (String key : order) {
+            if (hidden.contains(key)) continue;
+            if (s.optBoolean("excludeShown", false) && shown.contains(key)) continue;
+            if ("settings".equals(key)) {
+                Tile t = new Tile();
+                t.label = s.optString("settingsLabel", "Ajustes");
+                t.icon = getDrawable(R.drawable.ic_settings);
+                t.labelInside = true;
+                t.open = () -> start(new Intent(Settings.ACTION_SETTINGS));
+                t.pkg = "settings";
+                out.add(t);
+                continue;
+            }
+            ResolveInfo ri = all.get(key);
+            if (ri == null) continue;
+            final String pkg = key;
+            Tile t = new Tile();
+            t.label = ri.loadLabel(pm).toString();
+            try {
+                t.banner = ri.activityInfo.loadBanner(pm);
+                if (t.banner == null) t.banner = pm.getApplicationBanner(pkg);
+            } catch (Exception ignored) { }
+            t.icon = ri.loadIcon(pm);
+            t.open = () -> launchPackage(pkg);
+            t.pkg = pkg;
+            out.add(t);
+            shown.add(pkg);
+        }
+        return out;
+    }
+
+    private List<Tile> inputTiles(JSONObject s) {
+        List<Tile> out = new ArrayList<>();
+        final String liveTv = cfg.optString("liveTvPackage", "com.mediatek.wwtv.tvcenter");
+        if (s.optBoolean("liveTvTile", true)) {
+            Tile t = new Tile();
+            t.label = s.optString("liveTvLabel", "TV");
+            t.icon = getDrawable(R.drawable.ic_tv);
+            t.labelInside = true;
+            t.hero = s.optBoolean("liveTvHero", true);
+            t.open = () -> launchPackage(liveTv);
+            out.add(t);
+        }
+        TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
+        if (tim == null) return out;
+        Set<String> hide = new HashSet<>();
+        JSONArray h = s.optJSONArray("hide");
+        if (h != null) for (int i = 0; i < h.length(); i++) hide.add(h.optString(i).toLowerCase(Locale.ROOT));
+        try {
+            for (TvInputInfo info : tim.getTvInputList()) {
+                if (info.isHidden(this)) continue;
+                if (info.getType() == TvInputInfo.TYPE_TUNER) continue; // covered by the TV tile
+                if (info.isPassthroughInput() && info.getParentId() != null) continue;
+                CharSequence custom = info.loadCustomLabel(this);
+                String label = (custom != null && custom.length() > 0 ? custom : info.loadLabel(this)).toString();
+                if (hide.contains(label.toLowerCase(Locale.ROOT))) continue;
+                final String id = info.getId();
+                Tile t = new Tile();
+                t.label = label;
+                String low = label.toLowerCase(Locale.ROOT);
+                t.icon = getDrawable(low.contains("hdmi") ? R.drawable.ic_hdmi
+                        : low.equals("av") || low.contains("comp") ? R.drawable.ic_av : R.drawable.ic_input);
+                t.labelInside = true;
+                t.open = () -> {
+                    Intent in = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id));
+                    if (!start(in)) launchPackage(liveTv);
+                };
+                out.add(t);
+            }
+        } catch (Exception ignored) { }
+        if (out.size() > 2) {
+            List<Tile> rest = out.subList(1, out.size());
+            Collections.sort(rest, (a, b) -> a.label.compareToIgnoreCase(b.label));
+        }
+        if (s.optBoolean("settingsTile", false)) {
+            Tile t = new Tile();
+            t.label = s.optString("settingsLabel", "Ajustes");
+            t.icon = getDrawable(R.drawable.ic_settings);
+            t.labelInside = true;
+            t.open = () -> start(new Intent(Settings.ACTION_SETTINGS));
+            out.add(t);
+        }
+        return out;
+    }
+
+    private List<Tile> monitorTiles(JSONObject s) {
+        List<Tile> out = new ArrayList<>();
+        final String liveTv = cfg.optString("liveTvPackage", "com.mediatek.wwtv.tvcenter");
+        out.add(action("Liberar RAM", R.drawable.ic_bolt, () -> monitor.freeRam(liveTv)));
+        out.add(action("Test de velocidad", R.drawable.ic_speed, () -> monitor.speedTest()));
+        out.add(action("Gestionar apps", R.drawable.ic_apps, () -> start(new Intent(Settings.ACTION_APPLICATION_SETTINGS))));
+        out.add(action("Red", R.drawable.ic_wifi, () -> start(new Intent(Settings.ACTION_WIFI_SETTINGS))));
+        out.add(action("Almacenamiento", R.drawable.ic_storage, () -> start(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))));
+        return out;
+    }
+
+    private Tile action(String label, int icon, Runnable run) {
+        Tile t = new Tile();
+        t.label = label;
+        t.icon = getDrawable(icon);
+        t.labelInside = true;
+        t.open = run;
+        return t;
+    }
+
+    private View tileView(Tile t, JSONObject section, int text, int sub, Typeface face) {
+        int w = dp(section.optInt("tileWidth", theme.optInt("tileWidth", 208)));
+        if (t.hero) w = Math.round(w * (float) section.optDouble("heroWidthFactor", 1.7));
+        int hgt = dp(section.optInt("tileHeight", theme.optInt("tileHeight", 117)));
+        float radius = dp(theme.optInt("cornerRadius", 18));
+        float scale = (float) theme.optDouble("focusScale", 1.1);
+        String labels = theme.optString("labels", "focused"); // always | focused | never
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setClipChildren(false);
+        int pad = dp(5);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(w + 2 * pad, ViewGroup.LayoutParams.WRAP_CONTENT);
+        blp.rightMargin = dp(theme.optInt("tileSpacing", 26));
+        box.setLayoutParams(blp);
+
+        FrameLayout card = new FrameLayout(this);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setCornerRadius(radius);
+        if (t.hero) {
+            JSONArray hc = theme.optJSONArray("heroColors");
+            int c1 = Config.color(new JSONObject(), "x", hc != null ? hc.optString(0, "#0A84FF") : "#0A84FF");
+            int c2 = Config.color(new JSONObject(), "x", hc != null ? hc.optString(1, "#5E5CE6") : "#5E5CE6");
+            shape.setOrientation(GradientDrawable.Orientation.TL_BR);
+            shape.setColors(new int[]{c1, c2});
+        } else {
+            shape.setColor(Config.color(theme, "tile", "#1C1C1E"));
+        }
+        card.setBackground(shape);
+        card.setClipToOutline(true);
+        card.setFocusable(true);
+        card.setFocusableInTouchMode(true);
+
+        // Frame = card + room for the rotating halo around it; the whole frame scales on focus.
+        final FrameLayout frame = new FrameLayout(this);
+        frame.setClipChildren(false);
+        final HaloView halo = theme.optBoolean("halo", true) ? new HaloView(this, haloColors(),
+                radius + pad, dp(theme.optInt("haloWidth", 3)), theme.optLong("haloSpeedMs", 2200)) : null;
+        if (halo != null) frame.addView(halo, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(w, hgt);
+        clp.setMargins(pad, pad, pad, pad);
+        frame.addView(card, clp);
+        box.addView(frame, new LinearLayout.LayoutParams(w + 2 * pad, hgt + 2 * pad));
+
+        if (t.banner != null && !t.labelInside) {
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(t.banner);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            card.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            LinearLayout inner = new LinearLayout(this);
+            inner.setOrientation(LinearLayout.VERTICAL);
+            inner.setGravity(Gravity.CENTER);
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(t.icon);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (t.labelInside) iv.setColorFilter(text);
+            int is = Math.round(hgt * (t.hero ? 0.4f : t.labelInside ? 0.32f : 0.5f));
+            inner.addView(iv, new LinearLayout.LayoutParams(is, is));
+            if (t.labelInside) {
+                TextView l = new TextView(this);
+                l.setText(t.label);
+                l.setTextColor(text);
+                l.setTypeface(face);
+                l.setTextSize(TypedValue.COMPLEX_UNIT_SP, t.hero ? 18 : t.label.length() > 10 ? 12 : 15);
+                if (t.hero) l.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                l.setPadding(0, dp(8), 0, 0);
+                l.setSingleLine(true);
+                l.setGravity(Gravity.CENTER);
+                inner.addView(l, new LinearLayout.LayoutParams(-1, -2));
+            }
+            card.addView(inner, new FrameLayout.LayoutParams(-1, -1));
+        }
+
+        final TextView label = new TextView(this);
+        label.setText(t.label);
+        label.setTextColor(text);
+        label.setTypeface(face);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        label.setSingleLine(true);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, dp(12), 0, 0);
+        boolean showLabel = !t.labelInside && !"never".equals(labels);
+        label.setVisibility(showLabel && "always".equals(labels) ? View.VISIBLE : View.INVISIBLE);
+        box.addView(label, new LinearLayout.LayoutParams(-1, -2));
+
+        card.setOnFocusChangeListener((v, has) -> {
+            frame.animate().scaleX(has ? scale : 1f).scaleY(has ? scale : 1f)
+                    .setDuration(160).start();
+            if (halo != null) { if (has) halo.start(); else halo.stop(); }
+            if (showLabel && "focused".equals(labels)) label.setVisibility(has ? View.VISIBLE : View.INVISIBLE);
+        });
+        card.setOnClickListener(v -> t.open.run());
+        box.setTag(t);
+        card.setOnKeyListener((v, code, ev) -> {
+            boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+            if (!ok) return false;
+            // Holding OK on an app enters move mode; a normal press opens it.
+            boolean held = ev.getRepeatCount() > 0 || ev.isLongPress()
+                    || ev.getEventTime() - ev.getDownTime() > 600;
+            if (ev.getAction() == KeyEvent.ACTION_DOWN && held && t.pkg != null && !longPressed) {
+                startMoving(box, frame);
+                return true;
+            }
+            if (ev.getAction() == KeyEvent.ACTION_UP) {
+                if (longPressed) longPressed = false;
+                else if (held && t.pkg != null) startMoving(box, frame); // remotes that don't auto-repeat
+                else t.open.run();
+            }
+            return true;
+        });
+        if (firstTile == null) firstTile = card;
+        return box;
+    }
+
+    /* ---------- move mode (reorder apps with the remote) ---------- */
+
+    private View moving, movingFrame;
+    private boolean longPressed;
+
+    private void startMoving(View box, View frame) {
+        moving = box;
+        movingFrame = frame;
+        longPressed = true;
+        frame.animate().scaleX(1.2f).scaleY(1.2f).alpha(0.85f).setDuration(160).start();
+        android.widget.Toast.makeText(this, "Mueve con ◀ ▶ · pulsa OK para guardar", android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent ev) {
+        if (moving == null) return super.dispatchKeyEvent(ev);
+        int code = ev.getKeyCode();
+        if (ev.getAction() == KeyEvent.ACTION_DOWN && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            LinearLayout row = (LinearLayout) moving.getParent();
+            int from = row.indexOfChild(moving);
+            int to = from + (code == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+            if (to >= 0 && to < row.getChildCount()) {
+                View focus = getCurrentFocus();
+                row.removeViewAt(from);
+                row.addView(moving, to);
+                if (focus != null) focus.requestFocus();
+                moving.post(() -> moving.requestRectangleOnScreen(new android.graphics.Rect(0, 0, moving.getWidth(), moving.getHeight())));
+            }
+            return true;
+        }
+        boolean ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+        if (ok && longPressed) {
+            // Still the same press that started move mode: wait for its release, don't save yet.
+            if (ev.getAction() == KeyEvent.ACTION_UP) longPressed = false;
+            return true;
+        }
+        if (ev.getAction() == KeyEvent.ACTION_UP && (ok || code == KeyEvent.KEYCODE_BACK)) {
+            finishMoving();
+            return true;
+        }
+        return true; // swallow everything else while moving
+    }
+
+    private void finishMoving() {
+        LinearLayout row = (LinearLayout) moving.getParent();
+        int section = ((Tile) moving.getTag()).section;
+        JSONArray order = new JSONArray();
+        for (int i = 0; i < row.getChildCount(); i++) {
+            Object tag = row.getChildAt(i).getTag();
+            if (tag instanceof Tile && ((Tile) tag).pkg != null) order.put(((Tile) tag).pkg);
+        }
+        float scale = (float) theme.optDouble("focusScale", 1.1);
+        movingFrame.animate().scaleX(scale).scaleY(scale).alpha(1f).setDuration(160).start();
+        moving = null;
+        movingFrame = null;
+        longPressed = false;
+        try {
+            // Persist the new order into the on-device config (pull-config.sh brings it back to the repo).
+            JSONObject full = Config.load(this);
+            full.getJSONArray("sections").getJSONObject(section).put("items", order);
+            java.io.File f = Config.externalFile(this);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                out.write(full.toString(2).getBytes("UTF-8"));
+            }
+            loadedStamp = Config.stamp(this);
+            cfg = full;
+        } catch (Exception e) {
+            android.widget.Toast.makeText(this, "No se pudo guardar el orden", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    static JSONObject wallpaperConfig(JSONObject cfg) {
+        JSONObject wp = cfg.optJSONObject("wallpaper");
+        return wp != null ? wp : new JSONObject();
+    }
+
+    static int[] colors(JSONObject wp) {
+        JSONArray a = wp.optJSONArray("colors");
+        String[] def = {"#3A1C71", "#0B3D91", "#5E2750", "#123B4A"};
+        int n = a != null && a.length() > 0 ? a.length() : def.length;
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = Config.color(new JSONObject(), "x", a != null && a.length() > 0 ? a.optString(i) : def[i]);
+        }
+        return out;
+    }
+
+    private int[] haloColors() {
+        JSONArray a = theme.optJSONArray("haloColors");
+        String[] def = {"#FFFFFF", "#64D2FF", "#BF5AF2"};
+        int n = a != null && a.length() > 0 ? a.length() : def.length;
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = Config.color(new JSONObject(), "x", a != null && a.length() > 0 ? a.optString(i) : def[i]);
+        }
+        return out;
+    }
+
+    private void launchPackage(String pkg) {
+        PackageManager pm = getPackageManager();
+        Intent i = pm.getLeanbackLaunchIntentForPackage(pkg);
+        if (i == null) i = pm.getLaunchIntentForPackage(pkg);
+        if (i != null) start(i);
+    }
+
+    private boolean start(Intent i) {
+        // Settings screens: go straight to the TV settings app (avoids the "complete action using" chooser).
+        if (i.getAction() != null && i.getAction().startsWith("android.settings.") && i.getPackage() == null) {
+            Intent tv = new Intent(i).setPackage("com.android.tv.settings");
+            if (getPackageManager().resolveActivity(tv, 0) != null) i = tv;
+        }
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+}

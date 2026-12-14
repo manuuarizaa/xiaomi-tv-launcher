@@ -1,0 +1,148 @@
+# Xiaomi TV Launcher
+
+A fast, minimalist, Apple-style home screen for **Xiaomi Android TVs**, plus scripts that strip the
+bloat that makes these TVs slow. Everything is configured from a single `config.json`, so the look
+can be changed in seconds, without reinstalling, either by hand or by asking an AI agent.
+
+Built and tested on a **Xiaomi Android TV 10 model (2 GB RAM)**. It should work on
+other Xiaomi Android TV 9/10/11 models that use the MediaTek Live TV app; see
+[Compatibility](#compatibility).
+
+| Home | Monitoring | Screensaver |
+|---|---|---|
+| ![Home](docs/home.png) | ![Monitoring](docs/monitor.png) | ![Screensaver](docs/screensaver.png) |
+
+## Features
+
+- **Minimal home screen**: clock, date and current weather; favourite apps first, then inputs,
+  then every other app, then a monitoring panel. No ads, no content rows.
+- **Apple-style look**: soft aurora wallpaper, translucent "glass" tiles, a light that runs around
+  the focused tile, thin line icons.
+- **Live TV first**: a highlighted TV tile, Live TV opens when the TV wakes up or boots, and the
+  **Mi button** on the remote opens Live TV (any button can be remapped).
+- **Reorder apps with the remote**: hold **OK** on an app, move it with ◀ ▶, press **OK** to save.
+- **Monitoring**: RAM, storage, Wi‑Fi signal and live traffic, internet speed test, uptime, and
+  shortcuts to free RAM and open app, network and storage settings.
+- **Screensaver**: the same wallpaper drifting slowly with a large clock.
+- **Light**: ~40 MB of RAM, about half the stock Google TV home, and no dropped frames while
+  navigating on the Mi TV P1.
+- **Debloat script**: disables 22 Xiaomi/Google packages (telemetry, PatchWall, auto-installers,
+  recommendation rows...) and halves animations. Fully reversible.
+
+## How it works
+
+Xiaomi firmware ignores the "default Home app" setting, so the launcher ships an accessibility
+service (`HomeGuardService`) that:
+
+- catches the Home button and sends you to this launcher. If the system still shows the stock Home
+  for a moment, the service switches away from it straight after;
+- opens the `onWake` app (Live TV) when the screen turns on;
+- maps remote buttons to apps (`keyMap`).
+
+The stock Google TV launcher is kept installed on purpose: disabling it breaks the channel keys on
+terrestrial (DVB-T) TV on these models.
+
+## Install on your Xiaomi TV
+
+You need a computer on the same network as the TV, with
+[`adb`](https://developer.android.com/tools/releases/platform-tools) installed
+(macOS: `brew install --cask android-platform-tools`).
+
+1. **Enable developer mode on the TV**: *Settings → Device preferences → About → Build*, press OK 7 times.
+2. **Enable debugging**: *Settings → Device preferences → Developer options → USB debugging* → on.
+3. **Find the TV's IP address**: *Settings → Network & Internet → your Wi‑Fi*.
+4. **Allow adb on macOS (macOS only)**: the first `adb connect` must be run from the
+   **Terminal** app, so that macOS shows its "Local Network" prompt for adb. Accept it.
+5. **Install** (accept the *Allow USB debugging* prompt that appears on the TV, ticking *Always allow*):
+
+   ```sh
+   git clone https://github.com/manuuarizaa/xiaomi-tv-launcher.git
+   cd xiaomi-tv-launcher
+   export TV=192.168.1.50:5555        # your TV's IP
+
+   scripts/debloat.sh                 # optional, recommended: removes bloat, faster UI
+   launcher/install.sh                # installs the launcher with this repo's configuration
+   ```
+
+   `install.sh` downloads the APK from the latest
+   [release](https://github.com/manuuarizaa/xiaomi-tv-launcher/releases). To build it yourself,
+   see [Building](#building).
+6. Press **Home** on the remote. Reboot the TV once so the debloat takes full effect.
+7. **Optional**: turn *USB debugging* off again when you're done. Turn it back on whenever you
+   want to change the configuration.
+
+**To undo everything**: `scripts/restore.sh`. It re-enables every package, restores the
+animations, the stock Home and the stock screensaver, and uninstalls the launcher.
+
+## Customising
+
+Edit [`launcher/assets/config.json`](launcher/assets/config.json) and run:
+
+```sh
+TV=192.168.1.50:5555 launcher/push-config.sh
+```
+
+The TV reloads it within seconds. If you reordered apps with the remote, first run
+`launcher/pull-config.sh` so you don't overwrite that order.
+
+| Key | What it does |
+|---|---|
+| `theme.tile`, `theme.text`, `theme.subtext` | Colours (`#AARRGGBB` allowed, e.g. `#26FFFFFF` for glass) |
+| `theme.tileWidth` / `tileHeight` / `cornerRadius` / `tileSpacing` | Tile geometry in dp (each section can override width and height) |
+| `theme.labels` | App name under tiles: `focused`, `always` or `never` |
+| `theme.focusScale` | Zoom of the focused tile |
+| `theme.halo`, `haloColors`, `haloWidth`, `haloSpeedMs` | The light running around the focused tile |
+| `theme.heroColors` | Gradient of the highlighted TV tile |
+| `wallpaper.base`, `wallpaper.colors` | Background colour and up to 4 glow colours (also used by the screensaver) |
+| `header.clock`, `date`, `clockSize`, `weather` | Header contents |
+| `header.weatherLat`, `weatherLon` | Fixed weather location (otherwise approximated from your IP) |
+| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs` or `monitor` |
+| `sections[].items` | Package names in order (`"settings"` adds a settings tile) |
+| `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |
+| `sections[].liveTvTile`, `liveTvHero`, `settingsTile`, `hide` | Inputs-row options |
+| `hidden` | Packages never shown |
+| `liveTvPackage` | Live TV app (`com.mediatek.wwtv.tvcenter` on Xiaomi) |
+| `onWake`, `onBoot` | App opened when the TV wakes / boots (`""` for none) |
+| `keyMap` | `{"keycode": "package"}`. `192` is the Mi button. Find others with `adb shell getevent -l` |
+| `overrideHome` | `false` gives Home back to the stock launcher |
+
+Code changes (Java under `launcher/src`) are built and installed with `launcher/deploy.sh`.
+
+## Let an AI agent do it
+
+Paste [`docs/AGENT_PROMPT.md`](docs/AGENT_PROMPT.md) into an agent that can run shell commands
+(Claude Code, Codex, etc.). It installs everything on your TV, then lets you change the launcher by
+describing what you want ("make the background navy", "put Twitch first", "map the Netflix button
+to YouTube").
+
+## Building
+
+No Gradle needed: `launcher/build.sh` uses the Android SDK tools directly.
+
+```sh
+brew install openjdk@17 --cask android-commandlinetools          # macOS
+sdkmanager --sdk_root="$HOME/Library/Android/sdk" "platforms;android-29" "build-tools;34.0.0"
+launcher/build.sh                                                  # -> launcher/build/home.apk
+```
+
+The first build creates a signing key in `~/.android/tvopt-home.keystore`. An APK signed with a
+different key can't update an installed one: uninstall first (`adb uninstall com.tvopt.home`).
+
+## Compatibility
+
+- **Tested**: Xiaomi Mi TV P1 (Android TV 10).
+- **Likely**: Mi TV 4A/4S/5X/P1/Q1 and other Xiaomi Android TVs with the MediaTek/MStar Live TV app.
+- **Not for**: Google TV-based Xiaomi models (TV A/A Pro 2022+): they use another launcher and Live
+  TV package. Fire TV and non-Xiaomi TVs need a different `liveTvPackage` and their own debloat list.
+- Wake-to-Live-TV and the Home override rely on the accessibility service. Android turns it off
+  after every update, and `install.sh` and `deploy.sh` turn it back on.
+
+## Privacy
+
+The launcher only connects to the internet for weather (Open-Meteo, plus GeoJS for an approximate
+location unless you set `weatherLat`/`weatherLon`) and, when you press it, the speed test
+(`speed.cloudflare.com`). It collects nothing.
+
+## License
+
+[MIT](LICENSE)

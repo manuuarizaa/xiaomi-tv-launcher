@@ -1,0 +1,101 @@
+{
+  "theme": {
+    "text": "#F5F5F7",
+    "subtext": "#8E8E93",
+    "tile": "#26FFFFFF",
+    "font": "sans-serif-light",
+    "cornerRadius": 18,
+    "tileWidth": 136,
+    "tileHeight": 77,
+    "tileSpacing": 22,
+    "focusScale": 1.1,
+    "labels": "focused",
+    "sidePadding": 56,
+    "sectionTitleSize": 17,
+    "halo": true,
+    "haloColors": [
+      "#FFFFFF",
+      "#64D2FF",
+      "#BF5AF2"
+    ],
+    "haloWidth": 3,
+    "haloSpeedMs": 2200,
+    "heroColors": [
+      "#0A84FF",
+      "#5E5CE6"
+    ]
+  },
+  "header": {
+    "clock": true,
+    "date": true,
+    "clockSize": 34
+  },
+  "sections": [
+    {
+      "title": "Apps",
+      "type": "apps",
+      "items": [
+        "com.netflix.ninja",
+        "com.google.android.youtube.tv",
+        "com.amazon.amazonvideo.livingroom",
+        "com.wbd.stream",
+        "com.apple.atve.androidtv.appletv",
+        "tv.twitch.android.app"
+      ],
+      "includeRest": false
+    },
+    {
+      "title": "Entradas",
+      "type": "inputs",
+      "liveTvTile": true,
+      "liveTvLabel": "TV",
+      "tileWidth": 112,
+      "tileHeight": 63,
+      "settingsTile": true,
+      "settingsLabel": "Ajustes",
+      "liveTvHero": true
+    },
+    {
+      "title": "Todas las apps",
+      "type": "apps",
+      "includeRest": true,
+      "excludeShown": true,
+      "tileWidth": 112,
+      "tileHeight": 63
+    },
+    {
+      "title": "Monitorización",
+      "type": "monitor",
+      "tileWidth": 112,
+      "tileHeight": 63,
+      "statWidth": 150,
+      "statHeight": 84
+    }
+  ],
+  "hidden": [
+    "com.google.android.tvlauncher",
+    "com.mediatek.wwtv.tvcenter",
+    "com.android.tv.settings",
+    "com.xiaomi.mitv.manualhelp",
+    "com.mediatek.tv.service",
+    "com.mediatek.wwtv.webview",
+    "com.mstar.android.tv.disclaimercustomization",
+    "com.android.deskclock"
+  ],
+  "liveTvPackage": "com.mediatek.wwtv.tvcenter",
+  "overrideHome": true,
+  "onWake": "com.mediatek.wwtv.tvcenter",
+  "onBoot": "com.mediatek.wwtv.tvcenter",
+  "wallpaper": {
+    "base": "#000000",
+    "colors": [
+      "#3A1C71",
+      "#0B3D91",
+      "#5E2750",
+      "#123B4A"
+    ]
+  },
+  "keyMap": {
+    "192": "com.mediatek.wwtv.tvcenter"
+  }
+}
