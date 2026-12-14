@@ -2,13 +2,12 @@
 # One-shot install of the launcher on a Xiaomi Android TV, with the bundled configuration.
 # Uses launcher/build/home.apk if you built it, otherwise downloads the latest release APK.
 #
-# Usage: TV=192.168.1.50:5555 launcher/install.sh
+# Usage: launcher/install.sh
 set -e
 cd "$(dirname "$0")"
-TV="${TV:?Set TV to your TV address, e.g. TV=192.168.1.50:5555}"
+. ../scripts/tv.sh   # finds the TV and sets TV
 REPO="manuuarizaa/xiaomi-tv-launcher"
 
-adb connect "$TV" >/dev/null
 adb -s "$TV" get-state >/dev/null || { echo "TV not reachable/authorised: accept the debugging prompt on the TV"; exit 1; }
 
 APK=build/home.apk

@@ -1,23 +1,30 @@
 # Agent prompt: set up a Xiaomi TV with this launcher
 
-Copy everything below the line into an AI agent that can run shell commands on your computer
-(Claude Code, Codex CLI, ...). Replace the IP address with your TV's, or leave it and the agent will ask.
+Copy everything below the line into any AI agent that can run shell commands on your computer
+(Claude Code, Codex CLI, Gemini CLI, Cursor, Aider...). You don't need to know the TV's IP address:
+the agent finds it. Before you paste it, check the prerequisites in [AGENTS.md](../AGENTS.md):
+the TV and the computer on the same network, and developer options with debugging enabled on the TV.
 
 ---
 
 You are setting up my Xiaomi Android TV with the open-source launcher at
-https://github.com/manuuarizaa/xiaomi-tv-launcher. My TV's IP address is `<TV_IP>`. Do it end to end,
+https://github.com/manuuarizaa/xiaomi-tv-launcher. Do it end to end,
 in this order, and check each step's result before moving on. Explain things to me in my language.
 
 1. **Tools**: make sure `adb` and `git` are installed (on macOS: `brew install --cask android-platform-tools`).
    Clone the repo and read its `README.md`.
-2. **Connect**: `export TV=<TV_IP>:5555`, then `adb connect $TV`.
-   - If it fails with "No route to host" but `nc -vz <TV_IP> 5555` succeeds, macOS is blocking adb
+   Read `AGENTS.md` too: it has the rules for working on the TV.
+2. **Connect**: don't assume an IP address or port, they change. Run `. scripts/tv.sh`: it finds
+   the TV (connected device, mDNS, then a scan of the local network) and exports `TV`.
+   - If it finds nothing, ask me to check the TV is on, on the same network, with debugging
+     enabled (see below), or to read me the IP from *Settings → Network & Internet* and retry
+     with `TV=<ip> . scripts/tv.sh`.
+   - If adb fails with "No route to host" but `nc -z <ip> 5555` succeeds, macOS is blocking adb
      from the local network: ask me to run `adb connect $TV` once in the Terminal app and accept the
      macOS prompt.
    - If the device shows `unauthorized`, ask me to accept "Allow USB debugging" (tick *Always allow*)
      on the TV, then wait for `adb devices` to show `device`.
-   - If port 5555 is closed, ask me to enable *Developer options → USB debugging* on the TV
+   - If debugging is off, ask me to enable *Developer options → USB debugging* on the TV
      (developer mode: press OK 7 times on *Settings → Device preferences → About → Build*).
 3. **Check the TV**: run `adb -s $TV shell getprop ro.product.model` and
    `getprop ro.build.version.release`. Check that `com.mediatek.wwtv.tvcenter` (Live TV) and

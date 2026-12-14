@@ -2,9 +2,8 @@
 # Build, install and re-arm the Home service (Android drops it on every update), then push config.
 set -e
 cd "$(dirname "$0")"
-TV="${TV:?Set TV to your TV address, e.g. TV=192.168.1.50:5555}"
+. ../scripts/tv.sh   # finds the TV and sets TV
 ./build.sh | tail -1
-adb connect "$TV" >/dev/null
 adb -s "$TV" install -r build/home.apk | tail -1
 adb -s "$TV" shell settings delete secure enabled_accessibility_services >/dev/null
 sleep 1

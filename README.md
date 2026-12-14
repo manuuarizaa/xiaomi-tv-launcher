@@ -4,9 +4,8 @@ A fast, minimalist, Apple-style home screen for **Xiaomi Android TVs**, plus scr
 bloat that makes these TVs slow. Everything is configured from a single `config.json`, so the look
 can be changed in seconds, without reinstalling, either by hand or by asking an AI agent.
 
-Built and tested on a **Xiaomi Android TV 10 model (2 GB RAM)**. It should work on
-other Xiaomi Android TV 9/10/11 models that use the MediaTek Live TV app; see
-[Compatibility](#compatibility).
+Built for Xiaomi Android TV 10 models with 2 GB of RAM and the MediaTek Live TV app; it should also
+work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibility).
 
 | Home | Monitoring | Screensaver |
 |---|---|---|
@@ -25,7 +24,7 @@ other Xiaomi Android TV 9/10/11 models that use the MediaTek Live TV app; see
   shortcuts to free RAM and open app, network and storage settings.
 - **Screensaver**: the same wallpaper drifting slowly with a large clock.
 - **Light**: ~40 MB of RAM, about half the stock Google TV home, and no dropped frames while
-  navigating on the Mi TV P1.
+  navigating on a 2 GB TV.
 - **Debloat script**: disables 22 Xiaomi/Google packages (telemetry, PatchWall, auto-installers,
   recommendation rows...) and halves animations. Fully reversible.
 
@@ -51,7 +50,8 @@ You need a computer on the same network as the TV, with
 
 1. **Enable developer mode on the TV**: *Settings → Device preferences → About → Build*, press OK 7 times.
 2. **Enable debugging**: *Settings → Device preferences → Developer options → USB debugging* → on.
-3. **Find the TV's IP address**: *Settings → Network & Internet → your Wi‑Fi*.
+3. **Nothing to look up**: the scripts find the TV on your network by themselves (see
+   [Finding the TV](#finding-the-tv)).
 4. **Allow adb on macOS (macOS only)**: the first `adb connect` must be run from the
    **Terminal** app, so that macOS shows its "Local Network" prompt for adb. Accept it.
 5. **Install** (accept the *Allow USB debugging* prompt that appears on the TV, ticking *Always allow*):
@@ -59,8 +59,6 @@ You need a computer on the same network as the TV, with
    ```sh
    git clone https://github.com/manuuarizaa/xiaomi-tv-launcher.git
    cd xiaomi-tv-launcher
-   export TV=192.168.1.50:5555        # your TV's IP
-
    scripts/debloat.sh                 # optional, recommended: removes bloat, faster UI
    launcher/install.sh                # installs the launcher with this repo's configuration
    ```
@@ -75,12 +73,24 @@ You need a computer on the same network as the TV, with
 **To undo everything**: `scripts/restore.sh`. It re-enables every package, restores the
 animations, the stock Home and the stock screensaver, and uninstalls the launcher.
 
+## Finding the TV
+
+Every script sources [`scripts/tv.sh`](scripts/tv.sh), which finds the TV and connects adb to it,
+because a TV's IP address (and, with Android 11+ wireless debugging, its port) can change:
+
+1. `TV`, if you set it (`TV=<ip>` or `TV=<ip>:<port>`), only to force a specific device;
+2. the only device adb is already connected to;
+3. wireless-debugging services announced on the network (`adb mdns services`);
+4. a scan of your local network for an open adb port that answers as an Android TV.
+
+Run `scripts/tv.sh` alone to see which TV it picks.
+
 ## Customising
 
 Edit [`launcher/assets/config.json`](launcher/assets/config.json) and run:
 
 ```sh
-TV=192.168.1.50:5555 launcher/push-config.sh
+launcher/push-config.sh
 ```
 
 The TV reloads it within seconds. If you reordered apps with the remote, first run
@@ -112,8 +122,9 @@ Code changes (Java under `launcher/src`) are built and installed with `launcher/
 
 ## Let an AI agent do it
 
-Paste [`docs/AGENT_PROMPT.md`](docs/AGENT_PROMPT.md) into an agent that can run shell commands
-(Claude Code, Codex, etc.). It installs everything on your TV, then lets you change the launcher by
+Paste [`docs/AGENT_PROMPT.md`](docs/AGENT_PROMPT.md) into any agent that can run shell commands on
+your computer (Claude Code, Codex CLI, Gemini CLI, Cursor, Aider...). Agents working inside this
+repository read [`AGENTS.md`](AGENTS.md), which lists the prerequisites and rules. It installs everything on your TV, then lets you change the launcher by
 describing what you want ("make the background navy", "put Twitch first", "map the Netflix button
 to YouTube").
 
@@ -132,7 +143,7 @@ different key can't update an installed one: uninstall first (`adb uninstall com
 
 ## Compatibility
 
-- **Tested**: Xiaomi Mi TV P1 (Android TV 10).
+- **Tested**: a Xiaomi Android TV 10 model (MediaTek, 2 GB RAM, 32-bit).
 - **Likely**: Mi TV 4A/4S/5X/P1/Q1 and other Xiaomi Android TVs with the MediaTek/MStar Live TV app.
 - **Not for**: Google TV-based Xiaomi models (TV A/A Pro 2022+): they use another launcher and Live
   TV package. Fire TV and non-Xiaomi TVs need a different `liveTvPackage` and their own debloat list.

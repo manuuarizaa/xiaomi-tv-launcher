@@ -1,5 +1,5 @@
 #!/bin/sh
-# Disables Xiaomi/Google bloat that slows down Xiaomi Android TVs (tested on Mi TV P1, Android 10).
+# Disables Xiaomi/Google bloat that slows down Xiaomi Android TVs (Android TV 10).
 # Nothing is uninstalled: every package is disabled for user 0 and scripts/restore.sh brings it back.
 #
 # Deliberately NOT touched:
@@ -8,10 +8,9 @@
 #   com.xiaomi.mitv.updateservice    - firmware updates
 #   com.mitv.tvlock                  - parental control
 #
-# Usage: TV=192.168.1.50:5555 scripts/debloat.sh
+# Usage: scripts/debloat.sh
 set -e
-TV="${TV:?Set TV to your TV address, e.g. TV=192.168.1.50:5555}"
-adb connect "$TV" >/dev/null
+. "$(dirname "$0")/tv.sh"   # finds the TV and sets TV
 
 PACKAGES="
 com.mitv.tvhome.mitvplus

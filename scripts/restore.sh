@@ -2,9 +2,8 @@
 # Undoes everything: re-enables the packages debloat.sh disabled, restores animations,
 # gives Home and the screensaver back to the stock apps and removes the launcher.
 #
-# Usage: TV=192.168.1.50:5555 scripts/restore.sh
-TV="${TV:?Set TV to your TV address, e.g. TV=192.168.1.50:5555}"
-adb connect "$TV" >/dev/null
+# Usage: scripts/restore.sh
+. "$(dirname "$0")/tv.sh"   # finds the TV and sets TV
 A="adb -s $TV shell"
 
 for p in $(sed -n '/^PACKAGES="/,/^"/p' "$(dirname "$0")/debloat.sh" | grep -v '"'); do
