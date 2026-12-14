@@ -60,6 +60,14 @@ final class AppMenu {
         head.setGravity(Gravity.CENTER_VERTICAL);
         ImageView iv = new ImageView(c);
         iv.setImageDrawable(icon);
+        iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // Rounded corners, like the tiles.
+        iv.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp.applyAsInt(12));
+            }
+        });
+        iv.setClipToOutline(true);
         head.addView(iv, new LinearLayout.LayoutParams(dp.applyAsInt(48), dp.applyAsInt(48)));
         LinearLayout names = new LinearLayout(c);
         names.setOrientation(LinearLayout.VERTICAL);
