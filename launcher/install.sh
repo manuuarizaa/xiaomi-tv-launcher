@@ -28,6 +28,8 @@ adb -s "$TV" shell settings put secure accessibility_enabled 1
 adb -s "$TV" shell appops set com.tvopt.home GET_USAGE_STATS allow
 adb -s "$TV" shell pm grant com.tvopt.home android.permission.DUMP 2>/dev/null || true
 adb -s "$TV" shell pm grant com.tvopt.home android.permission.PACKAGE_USAGE_STATS 2>/dev/null || true
+# "Depuración USB" switch.
+adb -s "$TV" shell pm grant com.tvopt.home android.permission.WRITE_SECURE_SETTINGS 2>/dev/null || true
 adb -s "$TV" shell cmd package set-home-activity com.tvopt.home/.MainActivity >/dev/null
 adb -s "$TV" shell settings put secure screensaver_components com.tvopt.home/com.tvopt.home.ClockDream
 TV="$TV" ./push-config.sh

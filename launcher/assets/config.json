@@ -67,7 +67,10 @@
       "title": "Inicio",
       "type": "toggles",
       "items": [
-        "autoStartTv"
+        "autoStartTv",
+        "adb",
+        "stockLauncher",
+        "defaultLauncher"
       ],
       "tileWidth": 200
     },

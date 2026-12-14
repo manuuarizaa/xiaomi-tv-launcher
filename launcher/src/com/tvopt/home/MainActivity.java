@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() {
+        HomeGuardService.endStockVisit();
         super.onResume();
         // Rebuild only when a new config.json was pushed or apps changed; otherwise just refocus.
         if (appsChanged || Config.stamp(this) != loadedStamp) {
@@ -371,31 +372,99 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    /** On/off switches stored in config.json. Items: "autoStartTv". */
+    /**
+     * The "Inicio" row. Items:
+     *   autoStartTv     - open Live TV on power-on (config "autoStartTv")
+     *   adb             - USB/network debugging (needs WRITE_SECURE_SETTINGS, granted over adb)
+     *   stockLauncher   - open the Google TV home once, without changing the default
+     *   defaultLauncher - shows the default home and lets the user pick this one or Google's
+     */
     private List<Tile> toggleTiles(JSONObject s) {
         List<Tile> out = new ArrayList<>();
         JSONArray items = s.optJSONArray("items");
         if (items == null) items = new JSONArray().put("autoStartTv");
         for (int i = 0; i < items.length(); i++) {
-            final String key = items.optString(i);
-            if (!"autoStartTv".equals(key)) continue;
-            final String prefix = "TV al encender: ";
-            Tile t = action(prefix + (cfg.optBoolean(key, true) ? "Sí" : "No"), R.drawable.ic_tv, () -> {
-                try {
-                    JSONObject full = Config.load(this);
-                    boolean on = !full.optBoolean(key, true);
-                    full.put(key, on);
-                    saveConfig(full);
-                    // Only the text changes: no rebuild, so nothing moves on screen.
-                    setLabel(getCurrentFocus(), prefix, prefix + (on ? "Sí" : "No"));
-                    android.widget.Toast.makeText(this, on ? "La TV se abrirá al encender"
-                            : "Al encender se quedará en esta pantalla", android.widget.Toast.LENGTH_SHORT).show();
-                } catch (Exception ignored) { }
-            });
-            // Same look on and off: only the "Sí"/"No" text changes.
-            out.add(t);
+            String key = items.optString(i);
+            if ("autoStartTv".equals(key)) out.add(autoStartTile());
+            else if ("adb".equals(key)) out.add(adbTile());
+            else if ("stockLauncher".equals(key)) out.add(action("Launcher de Google", R.drawable.ic_apps, this::openStockLauncher));
+            else if ("defaultLauncher".equals(key)) out.add(defaultLauncherTile());
         }
         return out;
+    }
+
+    private Tile autoStartTile() {
+        final String prefix = "TV al encender: ";
+        return action(prefix + (cfg.optBoolean("autoStartTv", true) ? "Sí" : "No"), R.drawable.ic_tv, () -> {
+            try {
+                JSONObject full = Config.load(this);
+                boolean on = !full.optBoolean("autoStartTv", true);
+                full.put("autoStartTv", on);
+                saveConfig(full);
+                // Only the text changes: no rebuild, so nothing moves on screen.
+                setLabel(getCurrentFocus(), prefix, prefix + (on ? "Sí" : "No"));
+                toast(on ? "La TV se abrirá al encender" : "Al encender se quedará en esta pantalla");
+            } catch (Exception ignored) { }
+        });
+    }
+
+    private Tile adbTile() {
+        final String prefix = "Depuración USB: ";
+        boolean on = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
+        return action(prefix + (on ? "Sí" : "No"), R.drawable.ic_code, () -> {
+            boolean now = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
+            try {
+                Settings.Global.putInt(getContentResolver(), Settings.Global.ADB_ENABLED, now ? 0 : 1);
+                setLabel(getCurrentFocus(), prefix, prefix + (now ? "No" : "Sí"));
+                toast(now ? "Depuración desactivada: nadie puede conectarse a la TV"
+                        : "Depuración activada: un ordenador de tu red puede gestionar la TV");
+            } catch (SecurityException e) {
+                // Permission not granted (installed without install.sh): open the developer options.
+                toast("Sin permiso: cámbialo en Opciones de desarrollador");
+                start(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+            }
+        });
+    }
+
+    private static final String STOCK_HOME = "com.google.android.tvlauncher";
+
+    /** Opens Google's home screen once; the Home button still brings this launcher back. */
+    private void openStockLauncher() {
+        HomeGuardService.allowStockOnce();
+        Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(STOCK_HOME);
+        if (!start(i)) toast("Launcher de Google no disponible");
+    }
+
+    private Tile defaultLauncherTile() {
+        final String prefix = "Por defecto: ";
+        final String[] names = {"Este launcher", "Google TV"};
+        boolean ours = cfg.optBoolean("overrideHome", true);
+        return action(prefix + names[ours ? 0 : 1], R.drawable.ic_home, () -> {
+            boolean cur = Config.load(this).optBoolean("overrideHome", true);
+            new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Launcher por defecto")
+                    .setSingleChoiceItems(names, cur ? 0 : 1, (d, which) -> {
+                        d.dismiss();
+                        boolean pickOurs = which == 0;
+                        try {
+                            JSONObject full = Config.load(this);
+                            full.put("overrideHome", pickOurs);
+                            saveConfig(full);
+                        } catch (Exception ignored) { }
+                        setLabel(getCurrentFocus(), prefix, prefix + names[pickOurs ? 0 : 1]);
+                        if (pickOurs) {
+                            toast("El botón Home abrirá este launcher");
+                        } else {
+                            toast("El botón Home abrirá Google TV. Para volver: abre \"Home\" desde sus apps");
+                            openStockLauncher();
+                        }
+                    })
+                    .show();
+        });
+    }
+
+    private void toast(String msg) {
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
     }
 
     /** Writes the on-device config.json (pull-config.sh brings it back to the repo). */

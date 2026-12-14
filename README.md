@@ -21,7 +21,8 @@ work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibili
   **Mi button** on the remote opens Live TV (any button can be remapped).
 - **App menu**: hold **OK** on an app to see its size and RAM use, and to move it (◀ ▶, then **OK**),
   open its system info, hide it or uninstall it.
-- **"TV al encender" switch** on the home screen: turn auto-opening Live TV on power-on on or off.
+- **"Inicio" row** on the home screen: switch auto-opening Live TV on power-on on/off, switch USB
+  debugging on/off, open Google's launcher once, and pick the default launcher (this one or Google TV).
 - **Monitoring**: RAM, storage, Wi‑Fi signal and live traffic, internet speed test, uptime, and
   shortcuts to free RAM and open app, network and storage settings.
 - **Screensaver**: the same wallpaper drifting slowly with a large clock.
@@ -111,7 +112,7 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `wallpaper.base`, `wallpaper.colors` | Background colour and up to 4 glow colours (also used by the screensaver) |
 | `header.clock`, `date`, `clockSize`, `weather` | Header contents |
 | `header.weatherLat`, `weatherLon` | Fixed weather location (otherwise approximated from your IP) |
-| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs`, `toggles` (`items: ["autoStartTv"]`) or `monitor` |
+| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs`, `toggles` (`items`: `autoStartTv`, `adb`, `stockLauncher`, `defaultLauncher`) or `monitor` |
 | `sections[].items` | Package names in order (`"settings"` adds a settings tile) |
 | `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |
 | `sections[].liveTvTile`, `liveTvHero`, `settingsTile`, `hide` | Inputs-row options |

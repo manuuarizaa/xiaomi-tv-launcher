@@ -46,6 +46,7 @@ public class HomeGuardService extends AccessibilityService {
         if (cls != null && cls.toString().toLowerCase(java.util.Locale.ROOT).contains("input")) return;
         JSONObject cfg = Config.load(this);
         if (!cfg.optBoolean("overrideHome", true)) return;
+        if (stockAllowed) return; // the user asked for Google's launcher from the "Inicio" row
         JSONArray keep = cfg.optJSONArray("allowStockLauncher");
         if (keep != null) for (int i = 0; i < keep.length(); i++) if (pkg.equals(keep.optString(i))) return;
         // Right after waking, the stock launcher flashes before Live TV: let Live TV win.
@@ -65,6 +66,7 @@ public class HomeGuardService extends AccessibilityService {
             return true;
         }
         if (ev.getKeyCode() != android.view.KeyEvent.KEYCODE_HOME) return false;
+        stockAllowed = false; // Home ends a one-off visit to Google's launcher
         if (!Config.load(this).optBoolean("overrideHome", true)) return false;
         if (ev.getAction() == android.view.KeyEvent.ACTION_UP) {
             startActivity(new Intent(this, MainActivity.class)
@@ -108,6 +110,17 @@ public class HomeGuardService extends AccessibilityService {
     }
 
     private static boolean userActiveThisBoot;
+    private static volatile boolean stockAllowed;
+
+    /** Lets Google's launcher stay on screen until the next Home press. */
+    static void allowStockOnce() {
+        stockAllowed = true;
+    }
+
+    /** Back on this launcher: Google's launcher is redirected again. */
+    static void endStockVisit() {
+        stockAllowed = false;
+    }
 
     /** Remembers that the user pressed a remote key since boot. */
     static void markUserActive(Context c) {
