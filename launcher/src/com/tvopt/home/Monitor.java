@@ -141,7 +141,7 @@ final class Monitor {
         row.setOrientation(LinearLayout.HORIZONTAL);
         ram = new Card("Memoria RAM", true, w, h);
         storage = new Card("Almacenamiento", true, w, h);
-        net = new Card("Red", false, w, h);
+        net = new Card("Red", false, w * 7 / 5, h); // wider: link speed + both rates
         speed = new Card("Velocidad internet", false, w, h);
         uptime = new Card("Encendida desde", false, w, h);
         for (Card c : new Card[]{ram, storage, net, speed, uptime}) row.addView(c.root);
@@ -163,7 +163,7 @@ final class Monitor {
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         am.getMemoryInfo(mi);
         long used = mi.totalMem - mi.availMem;
-        ram.set(mb(used).replace(" MB", "") + " / " + mb(mi.totalMem), "Libre: " + mb(mi.availMem), used / (float) mi.totalMem);
+        ram.set(gb(used).replace(" GB", "") + " / " + gb(mi.totalMem), "Libre: " + mb(mi.availMem), used / (float) mi.totalMem);
 
         StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
         long total = fs.getTotalBytes(), free = fs.getAvailableBytes();
@@ -173,7 +173,7 @@ final class Monitor {
         String rate = "";
         if (lastRx >= 0 && now > lastAt) {
             float secs = (now - lastAt) / 1000f;
-            rate = (wifiSpeed > 0 ? wifiSpeed + " Mbps · " : "") + "↓ " + rateOf((rx - lastRx) / secs) + "   ↑ " + rateOf((tx - lastTx) / secs);
+            rate = (wifiSpeed > 0 ? wifiSpeed + " Mbps · " : "") + "↓ " + rateOf((rx - lastRx) / secs) + " · ↑ " + rateOf((tx - lastTx) / secs);
         }
         lastRx = rx;
         lastTx = tx;
