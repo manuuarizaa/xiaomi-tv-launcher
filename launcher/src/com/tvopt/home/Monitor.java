@@ -89,7 +89,7 @@ final class Monitor {
             root.addView(t);
             value = label("—", text, 17);
             value.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
-            root.addView(value);
+            root.addView(value, new LinearLayout.LayoutParams(-1, -2));
             if (withBar) {
                 bar = new FrameLayout(a);
                 GradientDrawable track = new GradientDrawable();
@@ -111,12 +111,14 @@ final class Monitor {
                 barFill = null;
             }
             detail = label("", sub, 10);
-            root.addView(detail);
+            root.addView(detail, new LinearLayout.LayoutParams(-1, -2));
         }
 
         void set(String v, String d, float fraction) {
             value.setText(v);
             detail.setText(d);
+            fit(value);
+            fit(detail);
             if (bar != null && bar.getWidth() > 0) {
                 FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) barFill.getLayoutParams();
                 p.width = Math.round(bar.getWidth() * Math.max(0f, Math.min(1f, fraction)));
@@ -124,6 +126,24 @@ final class Monitor {
                 barFill.setLayoutParams(p);
             }
         }
+    }
+
+    /** Shrinks a one-line text (down to 70%) so longer languages fit the card instead of being cut. */
+    private static void fit(TextView t) {
+        if (t.getTag() == null) t.setTag(t.getTextSize()); // original size, px
+        float max = (Float) t.getTag();
+        t.post(() -> {
+            int room = t.getWidth() - t.getPaddingLeft() - t.getPaddingRight();
+            if (room <= 0) return;
+            float size = max;
+            android.graphics.Paint p = new android.graphics.Paint(t.getPaint());
+            p.setTextSize(size);
+            while (size > max * 0.7f && p.measureText(t.getText().toString()) > room) {
+                size -= 0.5f;
+                p.setTextSize(size);
+            }
+            if (size != t.getTextSize()) t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size);
+        });
     }
 
     private TextView label(String s, int color, int sp) {
@@ -139,13 +159,13 @@ final class Monitor {
     View statsRow(int w, int h) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        ram = new Card("Memoria RAM", true, w, h);
-        storage = new Card("Almacenamiento", true, w, h);
-        net = new Card("Red", false, w * 7 / 5, h); // wider: link speed + both rates
-        speed = new Card("Velocidad internet", false, w, h);
-        uptime = new Card("Encendida desde", false, w, h);
+        ram = new Card(a.getString(R.string.ram_card), true, w, h);
+        storage = new Card(a.getString(R.string.storage), true, w, h);
+        net = new Card(a.getString(R.string.network), false, w * 7 / 5, h); // wider: link speed + both rates
+        speed = new Card(a.getString(R.string.internet_speed), false, w, h);
+        uptime = new Card(a.getString(R.string.uptime), false, w, h);
         for (Card c : new Card[]{ram, storage, net, speed, uptime}) row.addView(c.root);
-        speed.set("—", "Pulsa \"Test de velocidad\"", 0);
+        speed.set("—", a.getString(R.string.press_speed_test, a.getString(R.string.speed_test)), 0);
         return row;
     }
 
@@ -163,11 +183,11 @@ final class Monitor {
         ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
         am.getMemoryInfo(mi);
         long used = mi.totalMem - mi.availMem;
-        ram.set(gb(used).replace(" GB", "") + " / " + gb(mi.totalMem), "Libre: " + mb(mi.availMem), used / (float) mi.totalMem);
+        ram.set(gb(used).replace(" GB", "") + " / " + gb(mi.totalMem), a.getString(R.string.free_fmt, mb(mi.availMem)), used / (float) mi.totalMem);
 
         StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
         long total = fs.getTotalBytes(), free = fs.getAvailableBytes();
-        storage.set(gb(total - free).replace(" GB", "") + " / " + gb(total), "Libre: " + gb(free), (total - free) / (float) total);
+        storage.set(gb(total - free).replace(" GB", "") + " / " + gb(total), a.getString(R.string.free_fmt, gb(free)), (total - free) / (float) total);
 
         long rx = TrafficStats.getTotalRxBytes(), tx = TrafficStats.getTotalTxBytes(), now = SystemClock.elapsedRealtime();
         String rate = "";
@@ -182,13 +202,14 @@ final class Monitor {
 
 
         long up = SystemClock.elapsedRealtime() / 60000;
-        uptime.set(up >= 60 ? (up / 60) + " h " + (up % 60) + " min" : up + " min", "Desde el último reinicio", 0);
+        uptime.set(up >= 60 ? a.getString(R.string.uptime_hm, (int) (up / 60), (int) (up % 60)) : a.getString(R.string.uptime_m, (int) up),
+                a.getString(R.string.since_reboot), 0);
     }
 
     private String link() {
         ConnectivityManager cm = (ConnectivityManager) a.getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
-        if (nc == null) return "Sin conexión";
+        if (nc == null) return a.getString(R.string.no_connection);
         if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
         if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
             WifiManager wm = (WifiManager) a.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
@@ -200,7 +221,7 @@ final class Monitor {
             }
             return "Wi‑Fi";
         }
-        return "Conectada";
+        return a.getString(R.string.connected);
     }
 
     private static String mb(long b) {
@@ -229,7 +250,7 @@ final class Monitor {
             ActivityManager.MemoryInfo after = new ActivityManager.MemoryInfo();
             am.getMemoryInfo(after);
             long freed = Math.max(0, after.availMem - before.availMem);
-            Toast.makeText(a, "Memoria liberada: " + mb(freed) + " · Libre: " + mb(after.availMem), Toast.LENGTH_LONG).show();
+            Toast.makeText(a, a.getString(R.string.ram_freed, mb(freed), mb(after.availMem)), Toast.LENGTH_LONG).show();
             refresh();
         }, 1500);
     }
@@ -237,7 +258,7 @@ final class Monitor {
     void speedTest() {
         if (testing) return;
         testing = true;
-        speed.set("Midiendo…", "Descargando 25 MB", 0);
+        speed.set(a.getString(R.string.measuring), a.getString(R.string.downloading), 0);
         new Thread(() -> {
             String v, d;
             try {
@@ -260,11 +281,11 @@ final class Monitor {
                 }
                 float secs = Math.max(0.001f, (SystemClock.elapsedRealtime() - start) / 1000f);
                 v = String.format(Locale.ROOT, "%.0f Mbps", n * 8 / secs / 1_000_000f);
-                d = "Respuesta: " + ping + " ms";
+                d = a.getString(R.string.response, (int) ping);
             } catch (Exception e) {
                 android.util.Log.w("TVHome", "speed test failed", e);
-                v = "Error";
-                d = "Sin conexión a internet";
+                v = a.getString(R.string.error);
+                d = a.getString(R.string.no_internet);
             }
             final String fv = v, fd = d;
             handler.post(() -> {

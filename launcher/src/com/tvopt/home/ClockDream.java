@@ -1,5 +1,6 @@
 package com.tvopt.home;
 
+import android.content.Context;
 import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,6 +18,10 @@ import java.util.Locale;
 
 /** Screensaver: the launcher's wallpaper drifting slowly, with a large thin clock. */
 public class ClockDream extends DreamService {
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Config.localized(base));
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView clock, date;
     private LinearLayout block;
@@ -25,8 +30,7 @@ public class ClockDream extends DreamService {
         @Override public void run() {
             long now = System.currentTimeMillis();
             clock.setText(DateFormat.format(DateFormat.is24HourFormat(ClockDream.this) ? "HH:mm" : "h:mm", now));
-            String d = DateFormat.format("EEEE d 'de' MMMM", now).toString();
-            date.setText(d.substring(0, 1).toUpperCase(Locale.getDefault()) + d.substring(1));
+            date.setText(MainActivity.longDate(now));
             // Move the clock to a new spot every minute, far from the last one, so no pixel stays lit.
             if (block.getWidth() > 0) {
                 FrameLayout parent = (FrameLayout) block.getParent();

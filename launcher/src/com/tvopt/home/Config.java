@@ -36,6 +36,20 @@ final class Config {
         }
     }
 
+    /**
+     * Context in the language set by "language" in config ("es", "en", "fr", "pt", "de", "it", "uk");
+     * "auto" or absent follows the TV's language.
+     */
+    static Context localized(Context base) {
+        String lang = load(base).optString("language", "auto");
+        if (lang.isEmpty() || "auto".equals(lang)) return base;
+        java.util.Locale l = java.util.Locale.forLanguageTag(lang);
+        java.util.Locale.setDefault(l);
+        android.content.res.Configuration conf = new android.content.res.Configuration(base.getResources().getConfiguration());
+        conf.setLocale(l);
+        return base.createConfigurationContext(conf);
+    }
+
     static int color(JSONObject o, String key, String def) {
         try {
             return Color.parseColor(o.optString(key, def));

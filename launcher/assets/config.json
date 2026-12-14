@@ -1,4 +1,5 @@
 {
+  "language": "auto",
   "theme": {
     "text": "#F5F5F7",
     "subtext": "#8E8E93",
@@ -32,7 +33,7 @@
   },
   "sections": [
     {
-      "title": "Apps",
+      "title": "@section_apps",
       "type": "apps",
       "items": [
         "com.netflix.ninja",
@@ -45,18 +46,17 @@
       "includeRest": false
     },
     {
-      "title": "Entradas",
+      "title": "@section_inputs",
       "type": "inputs",
       "liveTvTile": true,
       "liveTvLabel": "TV",
       "tileWidth": 112,
       "tileHeight": 63,
       "settingsTile": true,
-      "settingsLabel": "Ajustes",
       "liveTvHero": true
     },
     {
-      "title": "Todas las apps",
+      "title": "@section_all_apps",
       "type": "apps",
       "includeRest": true,
       "excludeShown": true,
@@ -64,7 +64,7 @@
       "tileHeight": 63
     },
     {
-      "title": "Inicio",
+      "title": "@section_start",
       "type": "toggles",
       "items": [
         "autoStartTv",
@@ -75,7 +75,7 @@
       "tileWidth": 200
     },
     {
-      "title": "Monitorización",
+      "title": "@section_monitor",
       "type": "monitor",
       "tileWidth": 112,
       "tileHeight": 63,

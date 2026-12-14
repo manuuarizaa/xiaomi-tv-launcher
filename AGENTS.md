@@ -80,7 +80,10 @@ The full end-to-end install flow, written as a prompt, is in [docs/AGENT_PROMPT.
   granted over adb (`install.sh`/`deploy.sh` do it). Android 10 lets no app measure another app's
   RAM directly: the menu shows the system's latest sample, marked as approximate.
 - Validate `config.json` before pushing (`push-config.sh` refuses broken JSON).
-- Code, comments and docs are in English. UI strings follow the user's language (currently Spanish);
-  talk to the user in their language.
+- Code, comments and docs are in English; talk to the user in their language.
+- Never hard-code UI text. Add it to `scripts/i18n.py` in all 7 languages (en, es, fr, pt, de, it,
+  uk), run `python3 scripts/i18n.py launcher/res`, and use `getString(R.string.…)`. Don't edit the
+  generated `res/values*/strings.xml` by hand. To check a language without changing the TV's, set
+  `"language"` in the config and push it.
 - Don't commit personal data: IP addresses, device serials, names, locations
   (`weatherLat`/`weatherLon` belong only on the user's TV, not in this repo unless they ask).

@@ -78,8 +78,8 @@ final class AppMenu {
         box.addView(head);
 
         // Info lines, filled in on a background thread (RAM needs a dumpsys call).
-        TextView size = text(c, "Tamaño: …", text, 15, face);
-        TextView ram = text(c, "RAM: …", text, 15, face);
+        TextView size = text(c, c.getString(R.string.menu_size, "…"), text, 15, face);
+        TextView ram = text(c, c.getString(R.string.menu_ram, "…"), text, 15, face);
         TextView version = text(c, "", sub, 13, face);
         size.setPadding(0, dp.applyAsInt(18), 0, dp.applyAsInt(4));
         ram.setPadding(0, 0, 0, dp.applyAsInt(4));
@@ -92,21 +92,22 @@ final class AppMenu {
         try {
             ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
             system = (ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0;
-            version.setText("Versión " + pm.getPackageInfo(pkg, 0).versionName + (system ? " · app del sistema" : ""));
+            version.setText(c.getString(R.string.menu_version, pm.getPackageInfo(pkg, 0).versionName)
+                    + (system ? " · " + c.getString(R.string.system_app) : ""));
         } catch (Exception ignored) { }
 
         // Actions.
         LinearLayout buttons = new LinearLayout(c);
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.setPadding(0, dp.applyAsInt(16), 0, 0);
-        View first = button(c, buttons, "Mover de posición", dp, text, face, () -> { d.dismiss(); actions.move(); });
-        button(c, buttons, "Información de la app", dp, text, face, () -> {
+        View first = button(c, buttons, c.getString(R.string.move), dp, text, face, () -> { d.dismiss(); actions.move(); });
+        button(c, buttons, c.getString(R.string.app_info), dp, text, face, () -> {
             d.dismiss();
             start(c, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
         });
-        button(c, buttons, "Ocultar de la pantalla", dp, text, face, () -> { d.dismiss(); actions.hide(); });
+        button(c, buttons, c.getString(R.string.hide), dp, text, face, () -> { d.dismiss(); actions.hide(); });
         if (!system) {
-            button(c, buttons, "Desinstalar", dp, 0xFFFF6961, face, () -> {
+            button(c, buttons, c.getString(R.string.uninstall), dp, 0xFFFF6961, face, () -> {
                 d.dismiss();
                 start(c, new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)));
             });
@@ -127,8 +128,8 @@ final class AppMenu {
         new Thread(() -> {
             String s = storage(c, pkg), r = ram(c, pkg);
             main.post(() -> {
-                size.setText("Tamaño: " + s);
-                ram.setText("RAM en uso: " + r);
+                size.setText(c.getString(R.string.menu_size, s));
+                ram.setText(c.getString(R.string.menu_ram, r));
             });
         }).start();
     }
@@ -138,16 +139,16 @@ final class AppMenu {
         try {
             StorageStatsManager ssm = (StorageStatsManager) c.getSystemService(Context.STORAGE_STATS_SERVICE);
             StorageStats st = ssm.queryStatsForPackage(StorageManager.UUID_DEFAULT, pkg, Process.myUserHandle());
-            return mb(st.getAppBytes() + st.getDataBytes()) + " (app " + mb(st.getAppBytes())
-                    + " · datos " + mb(st.getDataBytes() - st.getCacheBytes()) + " · caché " + mb(st.getCacheBytes()) + ")";
+            return c.getString(R.string.size_detail, mb(st.getAppBytes() + st.getDataBytes()), mb(st.getAppBytes()),
+                    mb(st.getDataBytes() - st.getCacheBytes()), mb(st.getCacheBytes()));
         } catch (Exception e) {
             try {
                 ApplicationInfo ai = c.getPackageManager().getApplicationInfo(pkg, 0);
                 long n = new File(ai.sourceDir).length();
                 if (ai.splitSourceDirs != null) for (String sp : ai.splitSourceDirs) n += new File(sp).length();
-                return mb(n) + " (solo la app)";
+                return c.getString(R.string.size_app_only, mb(n));
             } catch (Exception e2) {
-                return "no disponible";
+                return c.getString(R.string.unavailable);
             }
         }
     }
@@ -194,11 +195,12 @@ final class AppMenu {
             }
             p.waitFor();
         } catch (Exception e) {
-            return "no disponible";
+            return c.getString(R.string.unavailable);
         }
-        if (!found) return "no se está ejecutando";
-        if (kb == 0) return "en ejecución (aún sin medir)";
-        String age = ageMs < 0 ? "" : ageMs < 60_000 ? " · medido ahora" : " · medido hace " + (ageMs / 60_000) + " min";
+        if (!found) return c.getString(R.string.not_running);
+        if (kb == 0) return c.getString(R.string.running_unmeasured);
+        String age = ageMs < 0 ? "" : " · " + (ageMs < 60_000 ? c.getString(R.string.measured_now)
+                : c.getString(R.string.measured_ago, (int) (ageMs / 60_000)));
         return "≈ " + mb(kb * 1024) + age;
     }
 

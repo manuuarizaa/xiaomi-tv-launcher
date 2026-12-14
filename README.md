@@ -34,6 +34,9 @@ work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibili
 - **Debloat script**: disables 22 Xiaomi/Google packages (telemetry, PatchWall, auto-installers,
   recommendation rows...) and halves animations. Fully reversible.
 
+- **7 languages**: English, Spanish, French, Portuguese, German, Italian and Ukrainian, following the
+  TV's language (English for any other).
+
 ## How it works
 
 Xiaomi firmware ignores the "default Home app" setting, so the launcher ships an accessibility
@@ -106,6 +109,7 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 
 | Key | What it does |
 |---|---|
+| `language` | `auto` (default) follows the TV's language. Or force one: `en`, `es`, `fr`, `pt`, `de`, `it`, `uk` |
 | `theme.tile`, `theme.text`, `theme.subtext` | Colours (`#AARRGGBB` allowed, e.g. `#26FFFFFF` for glass) |
 | `theme.tileWidth` / `tileHeight` / `cornerRadius` / `tileSpacing` | Tile geometry in dp (each section can override width and height) |
 | `theme.labels` | App name under tiles: `focused`, `always` or `never` |
@@ -115,6 +119,7 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `wallpaper.base`, `wallpaper.colors` | Background colour and up to 4 glow colours (also used by the screensaver) |
 | `header.clock`, `date`, `clockSize`, `weather` | Header contents |
 | `header.weatherLat`, `weatherLon` | Fixed weather location (otherwise approximated from your IP) |
+| `sections[].title` | Row title. `@section_apps`, `@section_inputs`, `@section_all_apps`, `@section_start`, `@section_monitor` are translated; any other text is shown as is |
 | `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs`, `toggles` (`items`: `autoStartTv`, `adb`, `stockLauncher`, `defaultLauncher`) or `monitor` |
 | `sections[].items` | Package names in order (`"settings"` adds a settings tile) |
 | `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |

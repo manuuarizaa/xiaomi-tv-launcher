@@ -41,6 +41,10 @@ import java.util.Map;
 import java.util.Set;
 
 public class MainActivity extends Activity {
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Config.localized(base));
+    }
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long loadedStamp = -1;
     private JSONObject cfg, theme;
@@ -113,6 +117,14 @@ public class MainActivity extends Activity {
     private void build() {
         loadedStamp = Config.stamp(this);
         cfg = Config.load(this);
+        // A new "language" only applies to a fresh activity (the base context is set on creation).
+        String lang = cfg.optString("language", "auto");
+        if (builtLanguage != null && !builtLanguage.equals(lang)) {
+            builtLanguage = null;
+            recreate();
+            return;
+        }
+        builtLanguage = lang;
         theme = cfg.optJSONObject("theme");
         if (theme == null) theme = new JSONObject();
         firstTile = null;
@@ -159,7 +171,7 @@ public class MainActivity extends Activity {
             col.addView(date);
             updateClock();
             if (header.optBoolean("weather", true)) {
-                Weather.get(header, w -> {
+                Weather.get(this, header, w -> {
                     weatherText = w;
                     updateClock();
                 });
@@ -190,7 +202,7 @@ public class MainActivity extends Activity {
             }
             if (tiles.isEmpty()) continue;
 
-            String title = s.optString("title", "");
+            String title = title(s.optString("title", ""));
             if (!title.isEmpty()) {
                 TextView t = new TextView(this);
                 t.setText(title);
@@ -229,8 +241,7 @@ public class MainActivity extends Activity {
         if (clock == null) return;
         long now = System.currentTimeMillis();
         clock.setText(DateFormat.format(DateFormat.is24HourFormat(this) ? "HH:mm" : "h:mm", now));
-        String d = DateFormat.format("EEEE d 'de' MMMM", now).toString();
-        d = d.substring(0, 1).toUpperCase(Locale.getDefault()) + d.substring(1);
+        String d = longDate(now);
         date.setText(weatherText != null ? d + "   ·   " + weatherText : d);
         if (Config.stamp(this) != loadedStamp && moving == null) build();
     }
@@ -281,7 +292,7 @@ public class MainActivity extends Activity {
             if (s.optBoolean("excludeShown", false) && shown.contains(key)) continue;
             if ("settings".equals(key)) {
                 Tile t = new Tile();
-                t.label = s.optString("settingsLabel", "Ajustes");
+                t.label = s.optString("settingsLabel", getString(R.string.settings));
                 t.icon = getDrawable(R.drawable.ic_settings);
                 t.labelInside = true;
                 t.open = () -> start(new Intent(Settings.ACTION_SETTINGS));
@@ -352,7 +363,7 @@ public class MainActivity extends Activity {
         }
         if (s.optBoolean("settingsTile", false)) {
             Tile t = new Tile();
-            t.label = s.optString("settingsLabel", "Ajustes");
+            t.label = s.optString("settingsLabel", getString(R.string.settings));
             t.icon = getDrawable(R.drawable.ic_settings);
             t.labelInside = true;
             t.open = () -> start(new Intent(Settings.ACTION_SETTINGS));
@@ -364,11 +375,11 @@ public class MainActivity extends Activity {
     private List<Tile> monitorTiles(JSONObject s) {
         List<Tile> out = new ArrayList<>();
         final String liveTv = cfg.optString("liveTvPackage", "com.mediatek.wwtv.tvcenter");
-        out.add(action("Liberar RAM", R.drawable.ic_bolt, () -> monitor.freeRam(liveTv)));
-        out.add(action("Test de velocidad", R.drawable.ic_speed, () -> monitor.speedTest()));
-        out.add(action("Gestionar apps", R.drawable.ic_apps, () -> start(new Intent(Settings.ACTION_APPLICATION_SETTINGS))));
-        out.add(action("Red", R.drawable.ic_wifi, () -> start(new Intent(Settings.ACTION_WIFI_SETTINGS))));
-        out.add(action("Almacenamiento", R.drawable.ic_storage, () -> start(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))));
+        out.add(action(getString(R.string.free_ram), R.drawable.ic_bolt, () -> monitor.freeRam(liveTv)));
+        out.add(action(getString(R.string.speed_test), R.drawable.ic_speed, () -> monitor.speedTest()));
+        out.add(action(getString(R.string.manage_apps), R.drawable.ic_apps, () -> start(new Intent(Settings.ACTION_APPLICATION_SETTINGS))));
+        out.add(action(getString(R.string.network), R.drawable.ic_wifi, () -> start(new Intent(Settings.ACTION_WIFI_SETTINGS))));
+        out.add(action(getString(R.string.storage), R.drawable.ic_storage, () -> start(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))));
         return out;
     }
 
@@ -387,40 +398,39 @@ public class MainActivity extends Activity {
             String key = items.optString(i);
             if ("autoStartTv".equals(key)) out.add(autoStartTile());
             else if ("adb".equals(key)) out.add(adbTile());
-            else if ("stockLauncher".equals(key)) out.add(action("Launcher de Google", R.drawable.ic_apps, this::openStockLauncher));
+            else if ("stockLauncher".equals(key)) out.add(action(getString(R.string.google_launcher), R.drawable.ic_apps, this::openStockLauncher));
             else if ("defaultLauncher".equals(key)) out.add(defaultLauncherTile());
         }
         return out;
     }
 
     private Tile autoStartTile() {
-        final String prefix = "TV al encender: ";
-        return action(prefix + (cfg.optBoolean("autoStartTv", true) ? "Sí" : "No"), R.drawable.ic_tv, () -> {
+        final String prefix = getString(R.string.tv_on_power) + ": ";
+        return action(prefix + yesNo(cfg.optBoolean("autoStartTv", true)), R.drawable.ic_tv, () -> {
             try {
                 JSONObject full = Config.load(this);
                 boolean on = !full.optBoolean("autoStartTv", true);
                 full.put("autoStartTv", on);
                 saveConfig(full);
                 // Only the text changes: no rebuild, so nothing moves on screen.
-                setLabel(getCurrentFocus(), prefix, prefix + (on ? "Sí" : "No"));
-                toast(on ? "La TV se abrirá al encender" : "Al encender se quedará en esta pantalla");
+                setLabel(getCurrentFocus(), prefix, prefix + yesNo(on));
+                toast(getString(on ? R.string.toast_tv_on : R.string.toast_tv_off));
             } catch (Exception ignored) { }
         });
     }
 
     private Tile adbTile() {
-        final String prefix = "Depuración USB: ";
+        final String prefix = getString(R.string.usb_debugging) + ": ";
         boolean on = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
-        return action(prefix + (on ? "Sí" : "No"), R.drawable.ic_code, () -> {
+        return action(prefix + yesNo(on), R.drawable.ic_code, () -> {
             boolean now = Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1;
             try {
                 Settings.Global.putInt(getContentResolver(), Settings.Global.ADB_ENABLED, now ? 0 : 1);
-                setLabel(getCurrentFocus(), prefix, prefix + (now ? "No" : "Sí"));
-                toast(now ? "Depuración desactivada: nadie puede conectarse a la TV"
-                        : "Depuración activada: un ordenador de tu red puede gestionar la TV");
+                setLabel(getCurrentFocus(), prefix, prefix + yesNo(!now));
+                toast(getString(now ? R.string.toast_adb_off : R.string.toast_adb_on));
             } catch (SecurityException e) {
                 // Permission not granted (installed without install.sh): open the developer options.
-                toast("Sin permiso: cámbialo en Opciones de desarrollador");
+                toast(getString(R.string.toast_no_permission));
                 start(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
             }
         });
@@ -432,17 +442,17 @@ public class MainActivity extends Activity {
     private void openStockLauncher() {
         HomeGuardService.allowStockOnce();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(STOCK_HOME);
-        if (!start(i)) toast("Launcher de Google no disponible");
+        if (!start(i)) toast(getString(R.string.toast_google_unavailable));
     }
 
     private Tile defaultLauncherTile() {
-        final String prefix = "Por defecto: ";
+        final String prefix = getString(R.string.default_prefix) + ": ";
         final String[] names = {"Ariza Launcher", "Google TV"};
         boolean ours = cfg.optBoolean("overrideHome", true);
         return action(prefix + names[ours ? 0 : 1], R.drawable.ic_home, () -> {
             boolean cur = Config.load(this).optBoolean("overrideHome", true);
             new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle("Launcher por defecto")
+                    .setTitle(getString(R.string.default_title))
                     .setSingleChoiceItems(names, cur ? 0 : 1, (d, which) -> {
                         d.dismiss();
                         boolean pickOurs = which == 0;
@@ -453,14 +463,32 @@ public class MainActivity extends Activity {
                         } catch (Exception ignored) { }
                         setLabel(getCurrentFocus(), prefix, prefix + names[pickOurs ? 0 : 1]);
                         if (pickOurs) {
-                            toast("El botón Home abrirá Ariza Launcher");
+                            toast(getString(R.string.toast_home_ours, names[0]));
                         } else {
-                            toast("El botón Home abrirá Google TV. Para volver: abre \"Ariza TV\" desde sus apps");
+                            toast(getString(R.string.toast_home_google, getString(R.string.app_name)));
                             openStockLauncher();
                         }
                     })
                     .show();
         });
+    }
+
+    private String yesNo(boolean on) {
+        return getString(on ? R.string.yes : R.string.no);
+    }
+
+    /** "Monday 14 December" in the TV's language and word order, first letter capitalised. */
+    static String longDate(long now) {
+        Locale l = Locale.getDefault();
+        String d = DateFormat.format(DateFormat.getBestDateTimePattern(l, "EEEEdMMMM"), now).toString();
+        return d.isEmpty() ? d : d.substring(0, 1).toUpperCase(l) + d.substring(1);
+    }
+
+    /** Section title: "@section_apps" picks the string in the TV's language; anything else is shown as is. */
+    private String title(String t) {
+        if (!t.startsWith("@")) return t;
+        int id = getResources().getIdentifier(t.substring(1), "string", getPackageName());
+        return id != 0 ? getString(id) : t.substring(1);
     }
 
     private void toast(String msg) {
@@ -615,6 +643,7 @@ public class MainActivity extends Activity {
 
     /* ---------- move mode (reorder apps with the remote) ---------- */
 
+    private String builtLanguage;
     private View moving, movingFrame;
     private boolean longPressed;
 
@@ -636,7 +665,7 @@ public class MainActivity extends Activity {
                     h.put(t.pkg);
                     saveConfig(full);
                     build();
-                    android.widget.Toast.makeText(MainActivity.this, t.label + " oculta. Sigue en Ajustes → Apps",
+                    android.widget.Toast.makeText(MainActivity.this, getString(R.string.hidden_toast, t.label),
                             android.widget.Toast.LENGTH_LONG).show();
                 } catch (Exception ignored) { }
             }
@@ -647,7 +676,7 @@ public class MainActivity extends Activity {
         moving = box;
         movingFrame = frame;
         frame.animate().scaleX(1.2f).scaleY(1.2f).alpha(0.85f).setDuration(160).start();
-        android.widget.Toast.makeText(this, "Mueve con ◀ ▶ · pulsa OK para guardar", android.widget.Toast.LENGTH_SHORT).show();
+        android.widget.Toast.makeText(this, getString(R.string.move_hint), android.widget.Toast.LENGTH_SHORT).show();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent ev) {
@@ -697,7 +726,7 @@ public class MainActivity extends Activity {
             full.getJSONArray("sections").getJSONObject(section).put("items", order);
             saveConfig(full);
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, "No se pudo guardar el orden", android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(this, getString(R.string.save_failed), android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
