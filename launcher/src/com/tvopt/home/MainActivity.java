@@ -310,7 +310,7 @@ public class MainActivity extends Activity {
             t.icon = getDrawable(R.drawable.ic_tv);
             t.labelInside = true;
             t.hero = s.optBoolean("liveTvHero", true);
-            t.open = () -> launchPackage(liveTv);
+            t.open = () -> HomeGuardService.launch(this, liveTv);
             out.add(t);
         }
         TvInputManager tim = (TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);

@@ -41,6 +41,9 @@ public class HomeGuardService extends AccessibilityService {
         boolean stock = false;
         for (String s : STOCK) if (s.equals(pkg)) stock = true;
         if (!stock) return;
+        // Only the stock Home screen itself: its Inputs panel (remote's Input button) must stay usable.
+        CharSequence cls = e.getClassName();
+        if (cls != null && cls.toString().toLowerCase(java.util.Locale.ROOT).contains("input")) return;
         JSONObject cfg = Config.load(this);
         if (!cfg.optBoolean("overrideHome", true)) return;
         JSONArray keep = cfg.optJSONArray("allowStockLauncher");
@@ -71,12 +74,42 @@ public class HomeGuardService extends AccessibilityService {
 
     @Override public void onInterrupt() { }
 
+    /** Opens Live TV on the antenna (first tuner input). Returns false if there is no tuner. */
+    static boolean launchTuner(Context c) {
+        android.media.tv.TvInputManager tim = (android.media.tv.TvInputManager) c.getSystemService(Context.TV_INPUT_SERVICE);
+        if (tim == null) return false;
+        // Several tuners may exist (main + picture-in-picture): use "tunerInputId" from config,
+        // else the main one, i.e. the lowest hardware number (".../HW0").
+        String id = Config.load(c).optString("tunerInputId", "");
+        if (id.isEmpty()) {
+            int best = Integer.MAX_VALUE;
+            for (android.media.tv.TvInputInfo info : tim.getTvInputList()) {
+                if (info.getType() != android.media.tv.TvInputInfo.TYPE_TUNER) continue;
+                int hw = Integer.MAX_VALUE - 1;
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)$").matcher(info.getId());
+                if (m.find()) hw = Integer.parseInt(m.group(1));
+                if (hw < best) { best = hw; id = info.getId(); }
+            }
+        }
+        if (id.isEmpty()) return false;
+        Intent i = new Intent(Intent.ACTION_VIEW, android.media.tv.TvContract.buildChannelUriForPassthroughInput(id))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            c.startActivity(i);
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     static void openOnWake(Context c, String key) {
         String pkg = Config.load(c).optString(key, "");
         if (!pkg.isEmpty()) launch(c, pkg);
     }
 
     static void launch(Context c, String pkg) {
+        // Live TV: switch the source to the antenna too, or it reopens on the last input (AV/HDMI).
+        if (pkg.equals(Config.load(c).optString("liveTvPackage", "com.mediatek.wwtv.tvcenter")) && launchTuner(c)) return;
         Intent i = c.getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
         if (i == null) i = c.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return;

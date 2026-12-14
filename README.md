@@ -34,7 +34,8 @@ other Xiaomi Android TV 9/10/11 models that use the MediaTek Live TV app; see
 Xiaomi firmware ignores the "default Home app" setting, so the launcher ships an accessibility
 service (`HomeGuardService`) that:
 
-- catches the Home button and sends you to this launcher. If the system still shows the stock Home
+- catches the Home button and sends you to this launcher (the stock Inputs panel, opened by the
+  remote's Input button, is left alone). If the system still shows the stock Home
   for a moment, the service switches away from it straight after;
 - opens the `onWake` app (Live TV) when the screen turns on;
 - maps remote buttons to apps (`keyMap`).
@@ -101,7 +102,8 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |
 | `sections[].liveTvTile`, `liveTvHero`, `settingsTile`, `hide` | Inputs-row options |
 | `hidden` | Packages never shown |
-| `liveTvPackage` | Live TV app (`com.mediatek.wwtv.tvcenter` on Xiaomi) |
+| `liveTvPackage` | Live TV app (`com.mediatek.wwtv.tvcenter` on Xiaomi). Opening it always switches the source to the antenna |
+| `tunerInputId` | Force a specific tuner (default: the main one, `.../TunerInputService/HW0`) |
 | `onWake`, `onBoot` | App opened when the TV wakes / boots (`""` for none) |
 | `keyMap` | `{"keycode": "package"}`. `192` is the Mi button. Find others with `adb shell getevent -l` |
 | `overrideHome` | `false` gives Home back to the stock launcher |
