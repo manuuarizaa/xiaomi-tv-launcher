@@ -455,7 +455,7 @@ public class MainActivity extends Activity {
                         if (pickOurs) {
                             toast("El botón Home abrirá este launcher");
                         } else {
-                            toast("El botón Home abrirá Google TV. Para volver: abre \"Home\" desde sus apps");
+                            toast("El botón Home abrirá Google TV. Para volver: abre \"Ariza TV\" desde sus apps");
                             openStockLauncher();
                         }
                     })

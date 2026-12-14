@@ -1,4 +1,6 @@
-# Xiaomi TV Launcher
+# Ariza TV
+
+*A launcher for Xiaomi Android TVs.*
 
 A fast, minimalist, Apple-style home screen for **Xiaomi Android TVs**, plus scripts that strip the
 bloat that makes these TVs slow. Everything is configured from a single `config.json`, so the look
@@ -22,7 +24,8 @@ work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibili
 - **App menu**: hold **OK** on an app to see its size and RAM use, and to move it (◀ ▶, then **OK**),
   open its system info, hide it or uninstall it.
 - **"Inicio" row** on the home screen: switch auto-opening Live TV on power-on on/off, switch USB
-  debugging on/off, open Google's launcher once, and pick the default launcher (this one or Google TV).
+  debugging on/off, open Google's launcher once, and pick the default launcher (this one or Google TV). With Google TV as default, open **Ariza TV**
+  from its apps row and pick it again.
 - **Monitoring**: RAM, storage, Wi‑Fi signal and live traffic, internet speed test, uptime, and
   shortcuts to free RAM and open app, network and storage settings.
 - **Screensaver**: the same wallpaper drifting slowly with a large clock.
