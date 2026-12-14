@@ -86,6 +86,7 @@ public class ClockDream extends DreamService {
 
     @Override public void onDreamingStarted() {
         super.onDreamingStarted();
+        HomeGuardService.ensureEnabled(this);
         handler.post(tick);
     }
 

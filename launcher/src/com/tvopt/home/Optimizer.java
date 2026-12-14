@@ -97,10 +97,7 @@ final class Optimizer {
                     Settings.Secure.putInt(cr, "screensaver_enabled", 1);
                     return null;
                 case HOME: {
-                    String s = Settings.Secure.getString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-                    Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                            s == null || s.isEmpty() ? GUARD : s + ":" + GUARD);
-                    Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+                    HomeGuardService.ensureEnabled(a);
                     return null;
                 }
                 case ADB:

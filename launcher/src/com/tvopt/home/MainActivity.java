@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() {
+        HomeGuardService.ensureEnabled(this);
         syncStates(); // the user may have disabled an app or changed a setting meanwhile
         watchSettings(true);
         HomeGuardService.endStockVisit();

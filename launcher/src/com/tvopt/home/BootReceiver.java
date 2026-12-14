@@ -6,6 +6,7 @@ import android.content.Intent;
 
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
+        HomeGuardService.ensureEnabled(c);
         if (Intent.ACTION_BOOT_COMPLETED.equals(i.getAction())) HomeGuardService.openOnWake(c, "onBoot");
     }
 }

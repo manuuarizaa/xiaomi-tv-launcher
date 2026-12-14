@@ -16,6 +16,25 @@ import org.json.JSONObject;
  * stock launcher comes to the front, and opens the configured app (Live TV) when the TV wakes up.
  */
 public class HomeGuardService extends AccessibilityService {
+    static final String COMPONENT = "com.tvopt.home/com.tvopt.home.HomeGuardService";
+
+    /**
+     * Android drops an accessibility service from the enabled list whenever its app is force-stopped
+     * or updated (and some firmware cleaners force-stop apps). We hold WRITE_SECURE_SETTINGS, so every
+     * entry point of the app (activity, boot, update, screensaver) puts the service back.
+     */
+    static void ensureEnabled(Context c) {
+        try {
+            android.content.ContentResolver cr = c.getContentResolver();
+            String s = android.provider.Settings.Secure.getString(cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (s == null || !s.contains(COMPONENT)) {
+                android.provider.Settings.Secure.putString(cr, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                        s == null || s.isEmpty() ? COMPONENT : s + ":" + COMPONENT);
+            }
+            android.provider.Settings.Secure.putInt(cr, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1);
+        } catch (SecurityException notGranted) { } // WRITE_SECURE_SETTINGS not granted: the optimizer row shows it
+    }
+
     private static final String[] STOCK = {"com.google.android.tvlauncher", "com.mitv.tvhome", "com.mitv.tvhome.atv"};
     private long wokeAt;
 
