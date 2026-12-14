@@ -1,4 +1,4 @@
-# Ariza TV
+# <img src="docs/icon.png" width="48" align="center"> Ariza TV
 
 *A launcher for Xiaomi Android TVs.*
 
