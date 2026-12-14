@@ -221,9 +221,7 @@ public class MainActivity extends Activity {
         }
 
         setContentView(root);
-        View target = focusTarget != null ? focusTarget : firstTile;
-        focusTarget = null;
-        if (target != null) target.requestFocus();
+        if (firstTile != null) firstTile.requestFocus();
     }
 
     private void updateClock() {
@@ -381,18 +379,20 @@ public class MainActivity extends Activity {
         for (int i = 0; i < items.length(); i++) {
             final String key = items.optString(i);
             if (!"autoStartTv".equals(key)) continue;
-            final boolean on = cfg.optBoolean(key, true);
-            Tile t = action("TV al encender: " + (on ? "Sí" : "No"), R.drawable.ic_tv, () -> {
+            final String prefix = "TV al encender: ";
+            Tile t = action(prefix + (cfg.optBoolean(key, true) ? "Sí" : "No"), R.drawable.ic_tv, () -> {
                 try {
                     JSONObject full = Config.load(this);
-                    full.put(key, !on);
+                    boolean on = !full.optBoolean(key, true);
+                    full.put(key, on);
                     saveConfig(full);
-                    android.widget.Toast.makeText(this, !on ? "La TV se abrirá al encender"
+                    // Only the text changes: no rebuild, so nothing moves on screen.
+                    setLabel(getCurrentFocus(), prefix, prefix + (on ? "Sí" : "No"));
+                    android.widget.Toast.makeText(this, on ? "La TV se abrirá al encender"
                             : "Al encender se quedará en esta pantalla", android.widget.Toast.LENGTH_SHORT).show();
-                    rebuildFocusing("TV al encender");
                 } catch (Exception ignored) { }
             });
-            t.hero = on; // highlighted when on
+            // Same look on and off: only the "Sí"/"No" text changes.
             out.add(t);
         }
         return out;
@@ -408,11 +408,14 @@ public class MainActivity extends Activity {
         cfg = full;
     }
 
-    /** Rebuilds the screen and focuses the tile whose label starts with the given text. */
-    private void rebuildFocusing(String labelPrefix) {
-        focusPrefix = labelPrefix;
-        build();
-        focusPrefix = null;
+    /** Replaces the text of the TextView under v that starts with prefix. */
+    private static void setLabel(View v, String prefix, String text) {
+        if (v instanceof TextView && ((TextView) v).getText().toString().startsWith(prefix)) {
+            ((TextView) v).setText(text);
+        } else if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) setLabel(g.getChildAt(i), prefix, text);
+        }
     }
 
     private Tile action(String label, int icon, Runnable run) {
@@ -538,14 +541,11 @@ public class MainActivity extends Activity {
             return true;
         });
         if (firstTile == null) firstTile = card;
-        if (focusPrefix != null && t.label.startsWith(focusPrefix)) focusTarget = card;
         return box;
     }
 
     /* ---------- move mode (reorder apps with the remote) ---------- */
 
-    private String focusPrefix;
-    private View focusTarget;
     private View moving, movingFrame;
     private boolean longPressed;
 
