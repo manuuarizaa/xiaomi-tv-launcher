@@ -63,6 +63,19 @@
     <string name="running_unmeasured">running (not measured yet)</string>
     <string name="measured_now">measured now</string>
     <string name="measured_ago">measured %1$d min ago</string>
+    <string name="section_optimize">Optimization</string>
+    <string name="opt_status">Status</string>
+    <string name="opt_all_done" formatted="false">Your TV is 100% optimised</string>
+    <string name="opt_pending">%1$d left to do</string>
+    <string name="opt_anim">Fast animations</string>
+    <string name="opt_bloat">Disable bloatware (%1$d)</string>
+    <string name="opt_bloat_done">Bloatware disabled</string>
+    <string name="opt_saver">Burn-in-safe screensaver</string>
+    <string name="opt_home">Home button → %1$s</string>
+    <string name="opt_adb">USB debugging off</string>
+    <string name="opt_space">Enough free storage</string>
+    <string name="opt_already">Already optimised</string>
+    <string name="opt_press_disable">Disable the app on the next screen</string>
     <string-array name="weather">
         <item>Clear</item>
         <item>Partly cloudy</item>

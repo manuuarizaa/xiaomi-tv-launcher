@@ -10,6 +10,8 @@ JAR="$SDK/platforms/android-29/android.jar"
 KEY="$HOME/.android/tvopt-home.keystore"
 
 rm -rf build && mkdir -p build/gen build/classes build/dex
+# The optimization row checks the same packages as scripts/debloat.sh.
+sed -n '/^PACKAGES="/,/^"/p' ../scripts/debloat.sh | grep -v '"' > assets/debloat.txt
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets \
   --min-sdk-version 28 --target-sdk-version 29 --java build/gen -o build/unsigned.apk build/res.zip

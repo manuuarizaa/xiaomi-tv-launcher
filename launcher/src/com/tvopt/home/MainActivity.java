@@ -83,12 +83,13 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onResume() {
+        refreshOptimizer(); // the user may have disabled an app or changed a setting meanwhile
         HomeGuardService.endStockVisit();
         super.onResume();
         // Rebuild only when a new config.json was pushed or apps changed; otherwise just refocus.
         if (appsChanged || Config.stamp(this) != loadedStamp) {
             appsChanged = false;
-            build();
+            rebuildKeepingFocus();
         } else if (firstTile != null && getCurrentFocus() == null) {
             firstTile.requestFocus();
         }
@@ -191,6 +192,10 @@ public class MainActivity extends Activity {
             View above = null;
             if ("inputs".equals(type)) tiles = inputTiles(s);
             else if ("toggles".equals(type)) tiles = toggleTiles(s);
+            else if ("optimize".equals(type)) {
+                above = optimizeHeader(text, sub, face);
+                tiles = optimizeTiles();
+            }
             else if ("monitor".equals(type)) {
                 monitor = new Monitor(this, this::dp, text, sub, Config.color(theme, "tile", "#26FFFFFF"),
                         dp(theme.optInt("cornerRadius", 18)), face);
@@ -255,6 +260,9 @@ public class MainActivity extends Activity {
         boolean labelInside;
         boolean hero;
         String pkg;       // package (or "settings") for app tiles; null for anything not reorderable
+        String key;         // stable id (package, check id or label), to keep the focus across rebuilds
+        ImageView iconView; // set by tileView, to update a tile in place
+        TextView labelView;
         int section = -1; // index in config "sections"
     }
 
@@ -473,6 +481,124 @@ public class MainActivity extends Activity {
         });
     }
 
+    /* ---------- optimization row ---------- */
+
+    private Optimizer optimizer;
+    private final List<Tile> optTiles = new ArrayList<>();
+    private TextView optValue, optDetail;
+    private View optBar;
+    private FrameLayout optBarBox;
+
+    /** Status card: score, progress bar and what's left. */
+    private View optimizeHeader(int text, int sub, Typeface face) {
+        optimizer = new Optimizer(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(theme.optInt("cornerRadius", 18)));
+        bg.setColor(Config.color(theme, "tile", "#26FFFFFF"));
+        card.setBackground(bg);
+        TextView title = new TextView(this);
+        title.setText(R.string.opt_status);
+        title.setTextColor(sub);
+        title.setTypeface(face);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        card.addView(title);
+        optValue = new TextView(this);
+        optValue.setTextColor(text);
+        optValue.setTypeface(face);
+        optValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        card.addView(optValue);
+        optBarBox = new FrameLayout(this);
+        GradientDrawable track = new GradientDrawable();
+        track.setCornerRadius(dp(2));
+        track.setColor(0x33FFFFFF);
+        optBarBox.setBackground(track);
+        optBar = new View(this);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(dp(2));
+        optBar.setBackground(fill);
+        optBarBox.addView(optBar, new FrameLayout.LayoutParams(0, -1));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, dp(4));
+        blp.topMargin = dp(4);
+        blp.bottomMargin = dp(4);
+        card.addView(optBarBox, blp);
+        optDetail = new TextView(this);
+        optDetail.setTextColor(sub);
+        optDetail.setTypeface(face);
+        optDetail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        card.addView(optDetail);
+        LinearLayout row = new LinearLayout(this);
+        row.addView(card, new LinearLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
+    }
+
+    private List<Tile> optimizeTiles() {
+        optTiles.clear();
+        for (final String id : Optimizer.ALL) {
+            final Tile t = new Tile();
+            t.labelInside = true;
+            t.pkg = null;
+            t.label = optimizer.label(id);
+            t.icon = getDrawable(optimizer.done(id) ? R.drawable.ic_check : R.drawable.ic_todo);
+            t.open = () -> {
+                String msg = optimizer.fix(id);
+                if (msg != null) toast(msg);
+                refreshOptimizer();
+            };
+            t.key = "opt:" + id;
+            optTiles.add(t);
+        }
+        refreshOptimizerLater();
+        return new ArrayList<>(optTiles);
+    }
+
+    private void refreshOptimizerLater() {
+        new Handler(Looper.getMainLooper()).post(this::refreshOptimizer);
+    }
+
+    /** Re-checks everything and updates the row in place (no rebuild, nothing moves). */
+    private void refreshOptimizer() {
+        if (optimizer == null || optValue == null) return;
+        int score = optimizer.score(), left = optimizer.pendingCount();
+        optValue.setText(score + "%");
+        optDetail.setText(left == 0 ? getString(R.string.opt_all_done) : getString(R.string.opt_pending, left));
+        int color = score == 100 ? 0xFF30D158 : score >= 70 ? 0xFF64D2FF : 0xFFFFD60A;
+        ((GradientDrawable) optBar.getBackground()).setColor(color);
+        optBarBox.post(() -> {
+            FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) optBar.getLayoutParams();
+            p.width = Math.round(optBarBox.getWidth() * score / 100f);
+            optBar.setLayoutParams(p);
+        });
+        for (int i = 0; i < optTiles.size() && i < Optimizer.ALL.length; i++) {
+            Tile t = optTiles.get(i);
+            String id = Optimizer.ALL[i];
+            if (t.labelView != null) t.labelView.setText(optimizer.label(id));
+            if (t.iconView != null) t.iconView.setImageResource(optimizer.done(id) ? R.drawable.ic_check : R.drawable.ic_todo);
+        }
+    }
+
+    private String keepFocusKey;
+    private View keepFocusView;
+
+    /** Rebuilds the screen with the focus on the same tile as before (e.g. after disabling an app). */
+    private void rebuildKeepingFocus() {
+        View v = getCurrentFocus();
+        while (v != null && !(v.getTag() instanceof Tile)) v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        keepFocusKey = v != null ? keyOf((Tile) v.getTag()) : null;
+        build();
+        keepFocusKey = null;
+        if (keepFocusView != null) {
+            keepFocusView.requestFocus();
+            keepFocusView = null;
+        }
+    }
+
+    private static String keyOf(Tile t) {
+        return t.key != null ? t.key : t.pkg != null ? t.pkg : t.label;
+    }
+
     private String yesNo(boolean on) {
         return getString(on ? R.string.yes : R.string.no);
     }
@@ -581,11 +707,13 @@ public class MainActivity extends Activity {
             ImageView iv = new ImageView(this);
             iv.setImageDrawable(t.icon);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            t.iconView = iv;
             if (t.labelInside) iv.setColorFilter(text);
             int is = Math.round(hgt * (t.hero ? 0.4f : t.labelInside ? 0.32f : 0.5f));
             inner.addView(iv, new LinearLayout.LayoutParams(is, is));
             if (t.labelInside) {
                 TextView l = new TextView(this);
+                t.labelView = l;
                 l.setText(t.label);
                 l.setTextColor(text);
                 l.setTypeface(face);
@@ -638,6 +766,7 @@ public class MainActivity extends Activity {
             return true;
         });
         if (firstTile == null) firstTile = card;
+        if (keepFocusKey != null && keepFocusKey.equals(keyOf(t))) keepFocusView = card;
         return box;
     }
 

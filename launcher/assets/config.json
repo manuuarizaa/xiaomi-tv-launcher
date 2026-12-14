@@ -81,6 +81,11 @@
       "tileHeight": 63,
       "statWidth": 138,
       "statHeight": 84
+    },
+    {
+      "title": "@section_optimize",
+      "type": "optimize",
+      "tileWidth": 170
     }
   ],
   "hidden": [

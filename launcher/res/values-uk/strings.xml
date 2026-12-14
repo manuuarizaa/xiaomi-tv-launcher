@@ -62,6 +62,19 @@
     <string name="running_unmeasured">запущено (ще не виміряно)</string>
     <string name="measured_now">виміряно щойно</string>
     <string name="measured_ago">виміряно %1$d хв тому</string>
+    <string name="section_optimize">Оптимізація</string>
+    <string name="opt_status">Стан</string>
+    <string name="opt_all_done" formatted="false">Ваш ТБ оптимізовано на 100%</string>
+    <string name="opt_pending">Залишилось: %1$d</string>
+    <string name="opt_anim">Швидкі анімації</string>
+    <string name="opt_bloat">Вимкнути зайві застосунки (%1$d)</string>
+    <string name="opt_bloat_done">Зайві застосунки вимкнено</string>
+    <string name="opt_saver">Безпечна заставка</string>
+    <string name="opt_home">Кнопка «Додому» → %1$s</string>
+    <string name="opt_adb">Налагодження USB вимкнено</string>
+    <string name="opt_space">Достатньо вільного місця</string>
+    <string name="opt_already">Вже оптимізовано</string>
+    <string name="opt_press_disable">Вимкніть застосунок на наступному екрані</string>
     <string-array name="weather">
         <item>Ясно</item>
         <item>Мінлива хмарність</item>

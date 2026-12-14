@@ -28,6 +28,9 @@ work on other Xiaomi Android TV 9/10/11 models. See [Compatibility](#compatibili
   from its apps row and pick it again.
 - **Monitoring**: RAM, storage, Wi‑Fi signal and live traffic, internet speed test, uptime, and
   shortcuts to free RAM and open app, network and storage settings.
+- **Optimization checklist**: a score ("83%") and one tile per tweak from the setup (fast
+  animations, bloatware disabled, burn-in-safe screensaver, Home button, USB debugging off, free
+  storage). Press a pending one to fix it, or to open the exact screen where it's done.
 - **Screensaver**: the same wallpaper drifting slowly with a large clock.
 - **Light**: ~40 MB of RAM, about half the stock Google TV home, and no dropped frames while
   navigating on a 2 GB TV.
@@ -120,7 +123,7 @@ The TV reloads it within seconds. If you reordered apps with the remote, first r
 | `header.clock`, `date`, `clockSize`, `weather` | Header contents |
 | `header.weatherLat`, `weatherLon` | Fixed weather location (otherwise approximated from your IP) |
 | `sections[].title` | Row title. `@section_apps`, `@section_inputs`, `@section_all_apps`, `@section_start`, `@section_monitor` are translated; any other text is shown as is |
-| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs`, `toggles` (`items`: `autoStartTv`, `adb`, `stockLauncher`, `defaultLauncher`) or `monitor` |
+| `sections[]` | Rows, top to bottom. `type`: `apps`, `inputs`, `optimize`, `toggles` (`items`: `autoStartTv`, `adb`, `stockLauncher`, `defaultLauncher`) or `monitor` |
 | `sections[].items` | Package names in order (`"settings"` adds a settings tile) |
 | `sections[].includeRest`, `excludeShown` | Add every other app / skip apps already shown above |
 | `sections[].liveTvTile`, `liveTvHero`, `settingsTile`, `hide` | Inputs-row options |

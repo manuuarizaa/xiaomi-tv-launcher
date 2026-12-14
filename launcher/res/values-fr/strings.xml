@@ -62,6 +62,19 @@
     <string name="running_unmeasured">en cours (pas encore mesurée)</string>
     <string name="measured_now">mesurée à l\'instant</string>
     <string name="measured_ago">mesurée il y a %1$d min</string>
+    <string name="section_optimize">Optimisation</string>
+    <string name="opt_status">État</string>
+    <string name="opt_all_done" formatted="false">Votre TV est optimisée à 100 %</string>
+    <string name="opt_pending">Encore %1$d à faire</string>
+    <string name="opt_anim">Animations rapides</string>
+    <string name="opt_bloat">Désactiver les applis inutiles (%1$d)</string>
+    <string name="opt_bloat_done">Applis inutiles désactivées</string>
+    <string name="opt_saver">Économiseur anti-marquage</string>
+    <string name="opt_home">Bouton Accueil → %1$s</string>
+    <string name="opt_adb">Débogage USB désactivé</string>
+    <string name="opt_space">Espace libre suffisant</string>
+    <string name="opt_already">Déjà optimisé</string>
+    <string name="opt_press_disable">Désactivez l\'appli à l\'écran suivant</string>
     <string-array name="weather">
         <item>Dégagé</item>
         <item>Peu nuageux</item>
